@@ -33,7 +33,7 @@ jobs:
           # GRUB fonts (Inter with Polish letters and arrows) and their real names in theme.txt
           G=build/orbita-motyw/start/grub
           for s in 16 20; do
-            grub-mkfont -s $s -r 0x20-0x7E,0xA0-0x17F,0x2190-0x2193,0x2022 -o $G/orbita$s.pf2 tapety/Inter.ttf
+            grub-mkfont -s $s -r 0x20-0x7E,0xA0-0x17F,0x2190-0x2193,0x2022-0x2022 -o $G/orbita$s.pf2 tapety/Inter.ttf
             n=$(python -c "import sys;d=open(sys.argv[1],'rb').read();i=d.index(b'NAME');l=int.from_bytes(d[i+4:i+8],'big');print(d[i+8:i+8+l].rstrip(b'\\0').decode())" $G/orbita$s.pf2)
             echo "czcionka $s: $n"
             sed -i "s/@F$s@/$n/g" $G/theme.txt
