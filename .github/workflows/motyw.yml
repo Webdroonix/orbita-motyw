@@ -74,7 +74,6 @@ jobs:
             [ -f /tmp/$n.png ] && convert /tmp/$n.png -quality 88 strona/podglad/$n.jpg && echo "zrzut $n"
           }
           zrzut aplikacje-adwaita adwaita-1-demo
-          zrzut aplikacje-gtk4 gtk4-widget-factory
           GT=adw-gtk3-dark zrzut aplikacje-gtk3 gtk3-widget-factory
           ls -la strona/podglad
       - name: Test odinstalowania
