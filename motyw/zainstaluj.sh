@@ -130,7 +130,7 @@ ustaw org.gnome.desktop.interface accent-color "purple"
 [ -d /usr/share/themes/adw-gtk3-dark ] && ustaw org.gnome.desktop.interface gtk-theme "adw-gtk3-dark"
 [ -d /usr/share/icons/Papirus-Dark ] && ustaw org.gnome.desktop.interface icon-theme "Papirus-Dark"
 { [ -d "$DANE/icons/Bibata-Modern-Classic" ] || [ -d /usr/share/icons/Bibata-Modern-Classic ]; } && ustaw org.gnome.desktop.interface cursor-theme "Bibata-Modern-Classic"
-if fc-list 2>/dev/null | grep -qi 'Inter'; then
+if fc-list 2>/dev/null | grep -i 'Inter' >/dev/null; then
   ustaw org.gnome.desktop.interface font-name "Inter 11"
   ustaw org.gnome.desktop.interface document-font-name "Inter 11"
 fi
@@ -152,20 +152,20 @@ SH="$DANE/themes/Orbita/gnome-shell"
 mkdir -p "$SH"
 BAZA=gnome-shell.css
 if command -v gresource >/dev/null && [ -f /usr/share/gnome-shell/gnome-shell-theme.gresource ]; then
-  gresource list /usr/share/gnome-shell/gnome-shell-theme.gresource | grep -q '/gnome-shell-dark.css$' && BAZA=gnome-shell-dark.css
+  gresource list /usr/share/gnome-shell/gnome-shell-theme.gresource | grep '/gnome-shell-dark.css$' >/dev/null && BAZA=gnome-shell-dark.css
 fi
 { echo "@import url(\"resource:///org/gnome/shell/theme/$BAZA\");"; echo; cat "$D/gnome-shell.css"; } > "$SH/gnome-shell.css"
 UUID=user-theme@gnome-shell-extensions.gcampax.github.com
-if gsettings list-schemas 2>/dev/null | grep -q '^org.gnome.shell$'; then
+if gsettings list-schemas 2>/dev/null | grep '^org.gnome.shell$' >/dev/null; then
   lista=$(gsettings get org.gnome.shell enabled-extensions)
-  if ! echo "$lista" | grep -q "$UUID"; then
+  if ! echo "$lista" | grep -F "$UUID" >/dev/null; then
     case "$lista" in
       "@as []"|"[]") nowa="['$UUID']" ;;
       *) nowa="${lista%]}, '$UUID']" ;;
     esac
     ustaw org.gnome.shell enabled-extensions "$nowa"
   fi
-  if gsettings list-schemas | grep -q '^org.gnome.shell.extensions.user-theme$'; then
+  if gsettings list-schemas | grep '^org.gnome.shell.extensions.user-theme$' >/dev/null; then
     ustaw org.gnome.shell.extensions.user-theme name "Orbita"
     ok "górny pasek, menu i dok"
   else
@@ -176,7 +176,7 @@ fi
 # terminal (Ptyxis): paleta Orbita
 PAL="$DANE/org.gnome.Ptyxis/palettes"
 mkdir -p "$PAL" && cp "$D/orbita.palette" "$PAL/orbita.palette"
-if gsettings list-schemas 2>/dev/null | grep -q '^org.gnome.Ptyxis$'; then
+if gsettings list-schemas 2>/dev/null | grep '^org.gnome.Ptyxis$' >/dev/null; then
   uuid=$(gsettings get org.gnome.Ptyxis default-profile-uuid 2>/dev/null | tr -d "'")
   if [ -n "$uuid" ]; then
     gsettings set "org.gnome.Ptyxis.Profile:/org/gnome/Ptyxis/Profiles/$uuid/" palette-id 'orbita' 2>/dev/null && ok "kolory terminala Ptyxis"

@@ -20,7 +20,8 @@ fi
 ma_motyw() {  # $1 = plik .gresource
   local r
   for r in $(gresource list "$1" | grep '\.css$'); do
-    if gresource extract "$1" "$r" | grep -qF "$ZNACZNIK"; then return 0; fi
+    # grep without -q reads to the end (with pipefail -q would cut the pipe and lie)
+    if gresource extract "$1" "$r" | grep -F "$ZNACZNIK" >/dev/null; then return 0; fi
   done
   return 1
 }
@@ -61,7 +62,7 @@ zastosuj() {
   [ "$n" -gt 0 ] || { echo "Nie znalazłem arkusza gnome-shell*.css – nieznana wersja GNOME, nic nie zmieniam."; return 1; }
   glib-compile-resources --sourcedir="$W/pliki" --target="$W/nowy.gresource" "$W/motyw.xml"
   # bezpiecznik: te same pliki co w oryginale i nasz motyw w środku
-  if ! diff <(gresource list "$baza" | sort) <(gresource list "$W/nowy.gresource" | sort) >/dev/null; then
+  if [ "$(gresource list "$baza" | sort)" != "$(gresource list "$W/nowy.gresource" | sort)" ]; then
     echo "Błąd: nowy plik ma inną listę zasobów – nic nie zmieniam."; return 1
   fi
   ma_motyw "$W/nowy.gresource" || { echo "Błąd: brak motywu w nowym pliku – nic nie zmieniam."; return 1; }
