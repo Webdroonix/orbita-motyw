@@ -1,6 +1,6 @@
-# Orbita – motyw GNOME: tapety, test na czystym Archu z GNOME i GDM
-# (instalacja, ekran logowania, aktualizacja GNOME, odinstalowanie), zrzuty
-# aplikacji z motywem i publikacja na GitHub Pages.
+# Orbita – motyw GNOME: tapety, test na czystym Archu z GNOME, GDM, jądrem i GRUB-em
+# (instalacja, ekran logowania, animacja startu w initramfs, aktualizacja GNOME,
+# odinstalowanie), zrzuty aplikacji, menu GRUB (QEMU) i animacji Plymouth, GitHub Pages.
 name: Motyw
 
 on:
@@ -20,15 +20,27 @@ jobs:
         run: |
           pacman -Syu --noconfirm --needed git python-pillow python-numpy gnome-shell gdm glib2-devel gnome-shell-extensions \
             gtk4-demos libadwaita-demos gtk3-demos xorg-server-xvfb xorg-xauth imagemagick sudo dconf mesa \
-            papirus-icon-theme inter-font adw-gtk-theme ttf-dejavu curl tar xz >/dev/null
+            papirus-icon-theme inter-font adw-gtk-theme ttf-dejavu curl tar xz \
+            librsvg grub linux mkinitcpio libisoburn mtools qemu-system-x86 seabios >/dev/null
+          ls /boot
           gnome-shell --version
       - uses: actions/checkout@v4
       - name: Tapety
         run: |
           mkdir -p build/orbita-motyw/tapety
-          python tapety/generuj.py build/orbita-motyw/tapety
-          cp -r motyw build/orbita-motyw/
-          chmod +x build/orbita-motyw/motyw/*.sh build/orbita-motyw/motyw/orbita-gdm build/orbita-motyw/motyw/orbita-motyw
+          cp -r motyw start build/orbita-motyw/
+          python tapety/generuj.py build/orbita-motyw/tapety build/orbita-motyw/start
+          # GRUB fonts (Inter with Polish letters and arrows) and their real names in theme.txt
+          G=build/orbita-motyw/start/grub
+          for s in 16 20; do
+            grub-mkfont -s $s -r 0x20-0x7E,0xA0-0x17F,0x2190-0x2193,0x2022 -o $G/orbita$s.pf2 tapety/Inter.ttf
+            n=$(python -c "import sys;d=open(sys.argv[1],'rb').read();i=d.index(b'NAME');l=int.from_bytes(d[i+4:i+8],'big');print(d[i+8:i+8+l].rstrip(b'\\0').decode())" $G/orbita$s.pf2)
+            echo "czcionka $s: $n"
+            sed -i "s/@F$s@/$n/g" $G/theme.txt
+          done
+          if grep -n "@F" $G/theme.txt; then echo "brak nazwy czcionki"; exit 1; fi
+          chmod +x build/orbita-motyw/motyw/*.sh build/orbita-motyw/motyw/orbita-gdm build/orbita-motyw/motyw/orbita-motyw build/orbita-motyw/motyw/orbita-start
+          ls -la build/orbita-motyw/start/*
           tar -C build -czf build/orbita-motyw.tar.gz orbita-motyw
           ls -la build/orbita-motyw/tapety build/orbita-motyw.tar.gz
       - name: Test instalacji (czysty Arch + GNOME + GDM)
@@ -36,6 +48,13 @@ jobs:
           useradd -m tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
           G=/usr/share/gnome-shell/gnome-shell-theme.gresource
           cp $G /tmp/oryginal.gresource
+          # a computer with GRUB *and* systemd-boot entries (grub-mkconfig can't probe disks in a container → logged stub)
+          mkdir -p /boot/grub /boot/loader/entries && echo "# grub.cfg" > /boot/grub/grub.cfg
+          printf 'title Arch Linux\nlinux /vmlinuz-linux\ninitrd /initramfs-linux.img\noptions root=UUID=1234 rw\n' > /boot/loader/entries/arch.conf
+          mv /usr/bin/grub-mkconfig /usr/bin/grub-mkconfig.prawdziwy
+          printf '#!/bin/sh\necho "grub-mkconfig $*" >> /tmp/grub-mkconfig.log\n' > /usr/bin/grub-mkconfig && chmod +x /usr/bin/grub-mkconfig
+          mkdir -p /tmp/oryginaly && cp /etc/default/grub /etc/mkinitcpio.conf /boot/loader/entries/arch.conf /tmp/oryginaly/
+          grep '^HOOKS' /etc/mkinitcpio.conf; grep '^GRUB_CMDLINE_LINUX_DEFAULT' /etc/default/grub
           chmod -R a+rX build
           sudo -u tester env XDG_CURRENT_DESKTOP=GNOME HOME=/home/tester dbus-run-session -- bash build/orbita-motyw/motyw/zainstaluj.sh
           echo "--- sprawdzam"
@@ -50,6 +69,19 @@ jobs:
           /usr/local/bin/orbita-gdm stan | grep -q Orbita
           gresource extract $G /org/gnome/shell/theme/$(gresource list $G | grep -o 'gnome-shell[a-z-]*\.css$' | head -1) | tail -12
           cat /etc/dconf/db/gdm.d/90-orbita; ls /etc/pacman.d/hooks/
+          echo "--- start systemu"
+          /usr/local/bin/orbita-start stan
+          grep -x 'Theme=orbita' /etc/plymouth/plymouthd.conf
+          grep '^HOOKS=' /etc/mkinitcpio.conf | grep -q ' plymouth '
+          grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub | grep -q 'splash'
+          grep '^options' /boot/loader/entries/arch.conf | grep -q 'quiet splash'
+          grep -q '^GRUB_THEME="/boot/grub/themes/orbita/theme.txt"' /etc/default/grub
+          test -f /boot/grub/themes/orbita/orbita16.pf2 && test -f /boot/grub/themes/orbita/tlo.jpg
+          cat /tmp/grub-mkconfig.log
+          lsinitcpio /boot/initramfs-linux.img | grep -E 'plymouth/themes/orbita/|plymouthd.conf' | tee /tmp/w-initramfs.txt
+          grep -q 'themes/orbita/orbita.script' /tmp/w-initramfs.txt && grep -q 'themes/orbita/planeta.png' /tmp/w-initramfs.txt && echo "animacja Orbity jest w initramfs"
+          /usr/local/bin/orbita-start zastosuj >/dev/null      # drugi raz: nic się nie dubluje
+          [ "$(grep -o splash /boot/loader/entries/arch.conf | wc -l)" = 1 ] && [ "$(grep '^HOOKS=' /etc/mkinitcpio.conf | grep -o plymouth | wc -l)" = 1 ] && echo "bez duplikatów"
           echo "--- test: drugie nałożenie i aktualizacja GNOME"
           /usr/local/bin/orbita-gdm zastosuj
           cmp -s $G.przed-orbita /tmp/oryginal.gresource && echo "kopia = oryginał"
@@ -76,6 +108,48 @@ jobs:
           zrzut aplikacje-adwaita adwaita-1-demo
           GT=adw-gtk3-dark zrzut aplikacje-gtk3 gtk3-widget-factory
           ls -la strona/podglad
+      - name: Podgląd menu GRUB (prawdziwy GRUB w QEMU)
+        continue-on-error: true
+        run: |
+          I=/tmp/iso; mkdir -p $I/boot/grub/themes
+          cp -r build/orbita-motyw/start/grub $I/boot/grub/themes/orbita
+          {
+            echo 'insmod all_video'; echo 'insmod gfxterm'; echo 'insmod png'; echo 'insmod jpeg'
+            echo 'set gfxmode=1280x720'
+            for f in $I/boot/grub/themes/orbita/*.pf2; do echo "loadfont /boot/grub/themes/orbita/$(basename $f)"; done
+            echo 'terminal_output gfxterm'
+            echo 'set theme=/boot/grub/themes/orbita/theme.txt'
+            echo 'set timeout=30'
+            echo 'menuentry "Arch Linux" { true }'
+            echo 'menuentry "Advanced options for Arch Linux" { true }'
+            echo 'menuentry "UEFI Firmware Settings" { true }'
+          } > $I/boot/grub/grub.cfg
+          grub-mkrescue -o /tmp/grub.iso $I >/tmp/mkrescue.log 2>&1 || { tail -5 /tmp/mkrescue.log; exit 1; }
+          qemu-system-x86_64 -m 512 -cdrom /tmp/grub.iso -vga std -display none -nic none -monitor unix:/tmp/qmon,server,nowait &
+          sleep 40
+          python - <<'PY'
+          import socket, time
+          s = socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon'); time.sleep(0.5); s.recv(65536)
+          s.send(b'screendump /tmp/grub.ppm\n'); time.sleep(3); s.send(b'quit\n'); time.sleep(1)
+          PY
+          magick /tmp/grub.ppm -quality 88 strona/podglad/start-grub.jpg && echo "zrzut GRUB"
+      - name: Podgląd animacji startu (Plymouth)
+        continue-on-error: true
+        run: |
+          ls /usr/lib/plymouth/renderers/ || true
+          [ -f /usr/lib/plymouth/renderers/x11.so ] || { echo "brak renderera x11 – bez podglądu"; exit 0; }
+          Xvfb :77 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
+          export DISPLAY=:77
+          plymouthd --debug --debug-file=/tmp/ply.log --kernel-command-line="quiet splash plymouth.ignore-udev"
+          plymouth --ping && echo "plymouthd działa"
+          plymouth show-splash; sleep 7
+          import -window root /tmp/ply1.png
+          plymouth ask-for-password --prompt="Hasło do dysku" >/dev/null 2>&1 & sleep 4
+          import -window root /tmp/ply2.png
+          plymouth quit || true
+          grep -iE "script|error|theme" /tmp/ply.log | grep -v "^$" | tail -25 || true
+          magick /tmp/ply1.png -trim +repage -quality 88 strona/podglad/start-animacja.jpg && echo "zrzut animacji"
+          magick /tmp/ply2.png -trim +repage -quality 88 strona/podglad/start-haslo.jpg && echo "zrzut hasła"
       - name: Test odinstalowania
         run: |
           G=/usr/share/gnome-shell/gnome-shell-theme.gresource
@@ -85,6 +159,11 @@ jobs:
           if sudo -u tester env HOME=/home/tester dbus-run-session -- gsettings get org.gnome.desktop.background picture-uri | grep -q orbita; then echo "tapeta została!"; exit 1; fi
           if grep -qs "Orbita" /home/tester/.config/gtk-4.0/gtk.css; then echo "gtk.css został!"; exit 1; fi
           test ! -e /usr/local/bin/orbita-gdm && test ! -e /usr/share/backgrounds/orbita && echo "posprzątane"
+          for f in /etc/default/grub /etc/mkinitcpio.conf /boot/loader/entries/arch.conf; do cmp $f /tmp/oryginaly/$(basename $f) && echo "$f = oryginał (bajt w bajt)"; done
+          test ! -e /usr/share/plymouth/themes/orbita && test ! -e /boot/grub/themes/orbita && test ! -e /usr/local/bin/orbita-start && echo "start systemu posprzątany"
+          if grep -q 'Theme=orbita' /etc/plymouth/plymouthd.conf; then echo "Plymouth dalej Orbita!"; exit 1; fi
+          if lsinitcpio /boot/initramfs-linux.img | grep -q 'themes/orbita/'; then echo "Orbita dalej w initramfs!"; exit 1; fi
+          echo "initramfs bez Orbity"
       - name: Strona (GitHub Pages)
         run: |
           [ -f build/orbita-motyw.tar.gz ] || exit 0

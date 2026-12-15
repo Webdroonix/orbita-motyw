@@ -55,12 +55,14 @@ usun() {
   wytnij_blok "$KONF/gtk-3.0/gtk.css"
   rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Orbita"
   rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/org.gnome.Ptyxis/palettes/orbita.palette"
+  rm -f "${XDG_DATA_HOME:-$HOME/.local/share}"/icons/hicolor/{256x256,512x512}/apps/pl.webdroonix.orbita.png
   systemctl --user disable --now orbita-swieta.timer >/dev/null 2>&1 || true
   rm -f "$KONF/systemd/user/orbita-swieta.service" "$KONF/systemd/user/orbita-swieta.timer"
   systemctl --user daemon-reload >/dev/null 2>&1 || true
-  echo "Część systemowa (ekran logowania, tapety) – może zapytać o hasło:"
+  echo "Część systemowa (ekran logowania, start systemu, tapety) – może zapytać o hasło:"
   if [ -x /usr/local/bin/orbita-gdm ]; then sudo /usr/local/bin/orbita-gdm przywroc || true; fi
-  sudo rm -f /usr/local/bin/orbita-gdm /etc/pacman.d/hooks/orbita-gdm.hook /etc/apt/apt.conf.d/99orbita-gdm \
+  if [ -x /usr/local/bin/orbita-start ]; then sudo /usr/local/bin/orbita-start przywroc || true; fi
+  sudo rm -f /usr/local/bin/orbita-gdm /usr/local/bin/orbita-start /etc/pacman.d/hooks/orbita-gdm.hook /etc/apt/apt.conf.d/99orbita-gdm \
     /etc/dconf/db/gdm.d/90-orbita /usr/share/gnome-background-properties/orbita.xml
   sudo rm -rf /usr/share/orbita-motyw "$T"
   command -v dconf >/dev/null && sudo dconf update 2>/dev/null || true
@@ -76,6 +78,7 @@ case "${1:-stan}" in
   stan)
     echo "Tapeta: $(gsettings get org.gnome.desktop.background picture-uri)"
     echo "Motyw powłoki: $(gsettings get org.gnome.shell.extensions.user-theme name 2>/dev/null || echo '?')"
-    [ -x /usr/local/bin/orbita-gdm ] && /usr/local/bin/orbita-gdm stan 2>/dev/null || true ;;
+    [ -x /usr/local/bin/orbita-gdm ] && /usr/local/bin/orbita-gdm stan 2>/dev/null || true
+    [ -x /usr/local/bin/orbita-start ] && /usr/local/bin/orbita-start stan 2>/dev/null || true ;;
   *) echo "użycie: orbita-motyw swieta-auto | usun | stan"; exit 2 ;;
 esac

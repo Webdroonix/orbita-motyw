@@ -1,0 +1,58 @@
+# Orbita – motyw menu GRUB. © 2026 Webdroonix
+title-text: ""
+desktop-image: "tlo.jpg"
+desktop-color: "#05060f"
+terminal-font: "@F16@"
+message-font: "@F16@"
+message-color: "#c9c6e6"
+
++ image {
+  left = 50%-165
+  top = 13%
+  width = 330
+  height = 96
+  file = "logo.png"
+}
+
++ boot_menu {
+  left = 50%-330
+  top = 13%+130
+  width = 660
+  height = 50%
+  item_font = "@F20@"
+  selected_item_font = "@F20@"
+  item_color = "#c9c6e6"
+  selected_item_color = "#ffffff"
+  item_height = 48
+  item_padding = 18
+  item_spacing = 6
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 0
+  menu_pixmap_style = "menu_*.png"
+  selected_item_pixmap_style = "wybrany_*.png"
+  scrollbar = false
+}
+
++ label {
+  left = 0
+  top = 100%-92
+  width = 100%
+  height = 24
+  align = "center"
+  id = "__timeout__"
+  text = "Start za %d s"
+  color = "#a3a3c2"
+  font = "@F16@"
+}
+
++ label {
+  left = 0
+  top = 100%-58
+  width = 100%
+  height = 24
+  align = "center"
+  text = "↑ ↓  wybór      Enter  start      e  edycja      c  konsola"
+  color = "#6f6d8e"
+  font = "@F16@"
+}

@@ -4,12 +4,18 @@
 #   orbita.jpg            desktop, 3840x2160
 #   orbita-swieta.jpg     the same with lights, baubles and snow (1 Dec – 6 Jan)
 #   orbita-logowanie.jpg  login screen (blurred + darker, so text stays readable)
-#   orbita-logo.png       small logo under the GDM login box
+#   orbita-logo.png       small logo under the GDM login box (planet without a background + "Orbita")
+#   orbita-ikona-*.png    Orbita app icon without the dark square (for the GNOME app grid)
 #   podglad-*.jpg         small previews for the web page
-# usage: generuj.py <output folder>      needs: pillow, numpy
+# and, when a second folder is given, the boot images:
+#   <start>/plymouth/*.png   boot splash (planet, moon, glow, progress bar, password box)
+#   <start>/grub/*           GRUB menu: background, logo, 9-slice frames
+# usage: generuj.py <wallpaper folder> [<start folder>]      needs: pillow, numpy, rsvg-convert
 import math
 import os
 import random
+import re
+import subprocess
 import sys
 
 import numpy as np
@@ -18,6 +24,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 W, H = 3840, 2160
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'build')
+START = sys.argv[2] if len(sys.argv) > 2 else None
 os.makedirs(OUT, exist_ok=True)
 rng = np.random.default_rng(2026)
 random.seed(2026)
@@ -217,15 +224,44 @@ def christmas(im):
     return im
 
 
+# ------------------------------------------------------------ the planet without a background
+SVG = open(os.path.join(HERE, 'logo.svg'), encoding='utf-8').read()
+PLANET_VIEW = (92, 110, 840)    # square crop around the planet + ring + moon (logo.svg coordinates)
+MOON_VIEW = (756, 324, 172)     # square crop around the moon and its glow
+
+
+def svg_part(view, moon=True, planet=True):
+    s = SVG
+    s = re.sub(r'<rect width="1024" height="1024" fill="url\(#bg\)"/>', '', s)    # dark square
+    s = re.sub(r'<circle cx="512" cy="530" r="470" fill="url\(#glow\)"/>', '', s)  # haze
+    s = re.sub(r'<g fill="#fff">.*?</g>', '', s, flags=re.S)                     # stars
+    if not moon:
+        s = re.sub(r'<!-- moon -->.*?(?=</svg>)', '', s, flags=re.S)
+    if not planet:
+        s = re.sub(r'(</defs>).*?(<!-- moon -->)', r'\1\2', s, flags=re.S)
+    x, y, w = view
+    return re.sub(r'viewBox="[^"]*" width="\d+" height="\d+"', f'viewBox="{x} {y} {w} {w}" width="{w}" height="{w}"', s, count=1)
+
+
+def render(svg, size):
+    png = subprocess.run(['rsvg-convert', '-w', str(size), '-h', str(size)], input=svg.encode(), capture_output=True, check=True).stdout
+    from io import BytesIO
+    return Image.open(BytesIO(png)).convert('RGBA')
+
+
+def planet_icon(size, moon=True):
+    return render(svg_part(PLANET_VIEW, moon=moon), size)
+
+
 def logo():
-    ic = Image.open(os.path.join(HERE, 'ikona.png')).convert('RGBA').resize((112, 112), Image.LANCZOS)
+    ic = planet_icon(128)
     font = ImageFont.truetype(os.path.join(HERE, 'Sora.ttf'), 76)
     try:
         font.set_variation_by_name('Bold')
     except Exception:
         pass
     im = Image.new('RGBA', (440, 128), (0, 0, 0, 0))
-    im.alpha_composite(ic, (0, 8))
+    im.alpha_composite(ic, (-6, 0))
     mask = Image.new('L', im.size, 0)
     ImageDraw.Draw(mask).text((134, 14), 'Orbita', font=font, fill=255)
     grad = Image.new('RGBA', im.size)
@@ -238,6 +274,71 @@ def logo():
     return im
 
 
+# ------------------------------------------------------------ boot: Plymouth + GRUB
+def rounded(w, h, r, fill, border=None, bw=2):
+    # drawn 4x bigger and scaled down, so the corners are smooth
+    k = 4
+    im = Image.new('RGBA', (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    if border:
+        d.rounded_rectangle([0, 0, w * k - 1, h * k - 1], r * k, fill=border)
+        d.rounded_rectangle([bw * k, bw * k, w * k - 1 - bw * k, h * k - 1 - bw * k], max(1, (r - bw) * k), fill=fill)
+    else:
+        d.rounded_rectangle([0, 0, w * k - 1, h * k - 1], r * k, fill=fill)
+    return im.resize((w, h), Image.LANCZOS)
+
+
+def nine_slice(folder, prefix, c, fill, border, bw=2):
+    # GRUB "pixmap style": prefix_nw.png, prefix_n.png … prefix_c.png (corners c x c, edges stretched)
+    n = 2 * c + 1
+    im = rounded(n, n, c, fill, border, bw)
+    parts = {'nw': (0, 0, c, c), 'n': (c, 0, c + 1, c), 'ne': (c + 1, 0, n, c),
+             'w': (0, c, c, c + 1), 'c': (c, c, c + 1, c + 1), 'e': (c + 1, c, n, c + 1),
+             'sw': (0, c + 1, c, n), 's': (c, c + 1, c + 1, n), 'se': (c + 1, c + 1, n, n)}
+    for k, box in parts.items():
+        im.crop(box).save(os.path.join(folder, f'{prefix}_{k}.png'))
+
+
+def gradient_bar(w, h, a=(139, 92, 246), b=(34, 211, 238)):
+    xs = np.linspace(0, 1, w)[None, :, None]
+    arr = np.zeros((h, w, 4), np.uint8)
+    arr[..., :3] = (np.array(a) * (1 - xs) + np.array(b) * xs).astype(np.uint8)
+    arr[..., 3] = 255
+    bar = Image.fromarray(arr, 'RGBA')
+    mask = rounded(w, h, h // 2, (255, 255, 255, 255)).split()[3]
+    bar.putalpha(mask)
+    return bar
+
+
+def boot_images(login, plain_logo):
+    ply = os.path.join(START, 'plymouth')
+    grub = os.path.join(START, 'grub')
+    os.makedirs(ply, exist_ok=True)
+    os.makedirs(grub, exist_ok=True)
+    # Plymouth: background (blurred, dark), planet without the moon (the moon orbits on its own)
+    login.resize((1280, 720), Image.LANCZOS).save(os.path.join(ply, 'tlo.png'), optimize=True)
+    planet_icon(512, moon=False).save(os.path.join(ply, 'planeta.png'), optimize=True)
+    render(svg_part(MOON_VIEW, planet=False), 128).save(os.path.join(ply, 'ksiezyc.png'))
+    g = 256
+    yy, xx = np.mgrid[0:g, 0:g].astype(np.float32)
+    d2 = ((xx - g / 2) ** 2 + (yy - g / 2) ** 2) / (g * 0.30) ** 2
+    arr = np.zeros((g, g, 4), np.uint8)
+    arr[..., :3] = (124, 92, 255)
+    arr[..., 3] = np.clip(np.exp(-d2) * 150, 0, 255).astype(np.uint8)
+    Image.fromarray(arr, 'RGBA').save(os.path.join(ply, 'poswiata.png'))
+    rounded(400, 8, 4, (255, 255, 255, 34)).save(os.path.join(ply, 'pasek-tlo.png'))
+    gradient_bar(400, 8).save(os.path.join(ply, 'pasek.png'))
+    rounded(560, 176, 22, (14, 16, 34, 235), (139, 92, 246, 150)).save(os.path.join(ply, 'okno.png'))
+    rounded(480, 50, 14, (255, 255, 255, 18), (167, 139, 250, 120)).save(os.path.join(ply, 'pole.png'))
+    rounded(14, 14, 7, (233, 227, 255, 255)).save(os.path.join(ply, 'kropka.png'))
+    # GRUB: background, logo, menu frame and the highlighted entry
+    login.resize((1920, 1080), Image.LANCZOS).save(os.path.join(grub, 'tlo.jpg'), quality=90, progressive=False)
+    lw = 330
+    plain_logo.resize((lw, int(plain_logo.size[1] * lw / plain_logo.size[0])), Image.LANCZOS).save(os.path.join(grub, 'logo.png'))
+    nine_slice(grub, 'menu', 18, (8, 9, 22, 200), (139, 92, 246, 110))
+    nine_slice(grub, 'wybrany', 12, (139, 92, 246, 105), (167, 139, 250, 235))
+
+
 if __name__ == '__main__':
     plain = base_scene()
     plain.convert('RGB').save(os.path.join(OUT, 'orbita.jpg'), quality=93, optimize=True)
@@ -246,7 +347,12 @@ if __name__ == '__main__':
     login = plain.convert('RGB').filter(ImageFilter.GaussianBlur(22))
     login = Image.blend(login, Image.new('RGB', login.size, (5, 6, 15)), 0.30)
     login.save(os.path.join(OUT, 'orbita-logowanie.jpg'), quality=92, optimize=True)
-    logo().save(os.path.join(OUT, 'orbita-logo.png'))
+    lg = logo()
+    lg.save(os.path.join(OUT, 'orbita-logo.png'))
+    for size in (256, 512):
+        planet_icon(size).save(os.path.join(OUT, f'orbita-ikona-{size}.png'), optimize=True)
+    if START:
+        boot_images(login, lg)
     for name, im in (('orbita', plain), ('orbita-swieta', xmas)):
         im.convert('RGB').resize((1280, 720), Image.LANCZOS).save(os.path.join(OUT, f'podglad-{name}.jpg'), quality=88)
     print('tapety gotowe:', sorted(os.listdir(OUT)))

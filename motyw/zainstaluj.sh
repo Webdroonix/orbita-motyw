@@ -3,7 +3,8 @@
 # Uruchamiany przez instaluj.sh z rozpakowanej paczki. Instaluje:
 #   tapety (w grudniu sama włącza się świąteczna), kolory aplikacji GTK4/libadwaita i GTK3,
 #   górny pasek / menu / dok GNOME, ikony Papirus z fioletowymi folderami, kursor Bibata,
-#   czcionkę Inter, kolory terminala (Ptyxis) i ekran logowania GDM.
+#   czcionkę Inter, kolory terminala (Ptyxis), ekran logowania GDM,
+#   animację startu systemu (Plymouth) i menu GRUB.
 # Odinstalowanie: ~/.local/bin/orbita-motyw usun
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd)
@@ -32,21 +33,21 @@ command -v gsettings >/dev/null || { echo "Brak gsettings – to nie jest pulpit
 # ---------------------------------------------------------------- pakiety
 krok "Pakiety: ikony Papirus, czcionka Inter, motyw GTK3, rozszerzenie User Themes"
 if command -v pacman >/dev/null; then
-  PK="papirus-icon-theme inter-font adw-gtk-theme gnome-shell-extensions glib2-devel"
+  PK="papirus-icon-theme inter-font adw-gtk-theme gnome-shell-extensions glib2-devel plymouth"
   if ! sudo pacman -S --needed --noconfirm $PK; then
     for p in $PK; do sudo pacman -S --needed --noconfirm "$p" >/dev/null 2>&1 && ok "$p" || uwaga "nie udało się: $p"; done
   fi
 elif command -v apt-get >/dev/null; then
   sudo apt-get update -qq || true
-  for p in papirus-icon-theme fonts-inter adw-gtk3 gnome-shell-extensions libglib2.0-bin libglib2.0-dev-bin; do
+  for p in papirus-icon-theme fonts-inter adw-gtk3 gnome-shell-extensions libglib2.0-bin libglib2.0-dev-bin plymouth plymouth-label; do
     sudo apt-get install -y -qq "$p" >/dev/null 2>&1 && ok "$p" || uwaga "brak w repozytorium: $p"
   done
 elif command -v dnf >/dev/null; then
-  for p in papirus-icon-theme rsms-inter-fonts adw-gtk3-theme gnome-shell-extension-user-theme glib2-devel; do
+  for p in papirus-icon-theme rsms-inter-fonts adw-gtk3-theme gnome-shell-extension-user-theme glib2-devel plymouth-plugin-script plymouth-plugin-label; do
     sudo dnf install -y -q "$p" >/dev/null 2>&1 && ok "$p" || uwaga "brak w repozytorium: $p"
   done
 elif command -v zypper >/dev/null; then
-  for p in papirus-icon-theme google-inter-fonts gnome-shell-extension-user-theme glib2-tools; do
+  for p in papirus-icon-theme google-inter-fonts gnome-shell-extension-user-theme glib2-tools plymouth-plugin-script plymouth-plugin-label; do
     sudo zypper -q --non-interactive install "$p" >/dev/null 2>&1 && ok "$p" || uwaga "brak w repozytorium: $p"
   done
 else
@@ -102,6 +103,20 @@ if [ -f /usr/share/gnome-shell/gnome-shell-theme.gresource ] && { command -v gdm
   command -v dconf >/dev/null && sudo dconf update && ok "logo i kolory na ekranie logowania"
 else
   uwaga "Nie widzę GDM – pomijam ekran logowania."
+fi
+
+# ---------------------------------------------------------------- start systemu
+krok "Ekran startu systemu (animacja Plymouth) i menu GRUB"
+if [ -d "$R/start" ]; then
+  sudo install -d /usr/share/orbita-motyw/start/plymouth /usr/share/orbita-motyw/start/grub
+  sudo install -m 644 "$R"/start/plymouth/* /usr/share/orbita-motyw/start/plymouth/
+  sudo install -m 644 "$R"/start/grub/* /usr/share/orbita-motyw/start/grub/
+  sudo install -m 755 "$D/orbita-start" /usr/local/bin/orbita-start
+  if sudo /usr/local/bin/orbita-start zastosuj; then
+    ok "animacja Orbity przy włączaniu i wyłączaniu komputera"
+  else
+    uwaga "ekran startu bez zmian (szczegóły wyżej) – reszta motywu działa"
+  fi
 fi
 
 # ---------------------------------------------------------------- ustawienia użytkownika
@@ -172,6 +187,13 @@ if gsettings list-schemas 2>/dev/null | grep '^org.gnome.shell$' >/dev/null; the
     uwaga "brak rozszerzenia User Themes – górny pasek zostaje domyślny"
   fi
 fi
+
+# ikona aplikacji Orbita bez ciemnego kwadratu (planeta na przezroczystym tle)
+for s in 256 512; do
+  install -D -m 644 "$R/tapety/orbita-ikona-$s.png" "$DANE/icons/hicolor/${s}x${s}/apps/pl.webdroonix.orbita.png"
+done
+gtk-update-icon-cache -q -t "$DANE/icons/hicolor" >/dev/null 2>&1 || true
+ok "ikona Orbity bez tła"
 
 # terminal (Ptyxis): paleta Orbita
 PAL="$DANE/org.gnome.Ptyxis/palettes"

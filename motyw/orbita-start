@@ -1,0 +1,283 @@
+#!/usr/bin/env bash
+# Orbita – ekran startu systemu: animacja Plymouth + motyw menu GRUB. © 2026 Webdroonix
+#   orbita-start zastosuj   – włącza (Plymouth: motyw, hook initramfs, „quiet splash”; GRUB: motyw)
+#   orbita-start przywroc   – cofa dokładnie to, co dodał (reszty plików nie rusza)
+#   orbita-start stan
+# Each change is recorded in $STAN, so "przywroc" removes only what was added here, even
+# after a reboot or after you edit the same files yourself.
+# If rebuilding the initramfs or grub.cfg fails, everything is put back straight away.
+set -uo pipefail
+
+ZRODLO=${ORBITA_START_ZRODLO:-/usr/share/orbita-motyw/start}
+STAN=${ORBITA_START_STAN:-/var/lib/orbita-motyw/start}
+DG=/etc/default/grub
+PT=/usr/share/plymouth/themes
+
+ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+uwaga() { printf '  \033[33m!\033[0m %s\n' "$*"; }
+
+if [ "$(id -u)" -ne 0 ] && [ "${1:-stan}" != stan ]; then
+  exec sudo "$0" "$@"
+fi
+
+# ---------------------------------------------------------------- helpers
+zapisz() { mkdir -p "$STAN"; printf '%s\n' "$2" >> "$STAN/$1"; }   # plik_stanu linia
+ma_slowo() { grep -Eq "(^|[ \"'=])$2([ \"']|\$)" <<< "$1"; }        # linia słowo
+
+grub_katalog() {
+  local d
+  for d in /boot/grub /boot/grub2; do
+    [ -f "$d/grub.cfg" ] && { echo "$d"; return 0; }
+  done
+  return 1
+}
+grub_mkconfig() {
+  local d
+  d=$(grub_katalog) || return 0
+  if command -v grub-mkconfig >/dev/null; then grub-mkconfig -o "$d/grub.cfg"
+  elif command -v grub2-mkconfig >/dev/null; then grub2-mkconfig -o "$d/grub.cfg"
+  else uwaga "brak grub-mkconfig"; return 1; fi
+}
+
+# where the effective HOOKS=(…) of mkinitcpio is: the last file that sets it
+mkinitcpio_plik() {
+  local f ostatni=""
+  for f in /etc/mkinitcpio.conf /etc/mkinitcpio.conf.d/*.conf; do
+    [ -f "$f" ] && grep -q '^HOOKS=' "$f" && ostatni=$f
+  done
+  [ -n "$ostatni" ] && echo "$ostatni"
+}
+
+przebuduj_initramfs() {
+  if command -v mkinitcpio >/dev/null; then mkinitcpio -P
+  elif command -v dracut-rebuild >/dev/null; then dracut-rebuild
+  elif command -v dracut >/dev/null; then dracut --regenerate-all --force
+  elif command -v update-initramfs >/dev/null; then update-initramfs -u
+  else uwaga "nie wiem, jak przebudować initramfs"; return 1; fi
+}
+
+# kernel command line files that a bootloader reads (GRUB, systemd-boot, kernel-install/UKI)
+cmdline_cele() {
+  local d f
+  if [ -f "$DG" ] && grub_katalog >/dev/null; then echo "grub:$DG"; fi
+  for d in /boot/loader/entries /efi/loader/entries /boot/efi/loader/entries; do
+    for f in "$d"/*.conf; do [ -f "$f" ] && grep -q '^options' "$f" && echo "wpis:$f"; done
+  done
+  [ -s /etc/kernel/cmdline ] && echo "cmdline:/etc/kernel/cmdline"
+  return 0
+}
+cmdline_linia() {  # typ plik → linia z parametrami
+  case $1 in
+    grub) grep -E '^GRUB_CMDLINE_LINUX(_DEFAULT)?=' "$2" | tr '\n' ' ' ;;
+    wpis) grep '^options' "$2" | tr '\n' ' ' ;;
+    cmdline) head -1 "$2" ;;
+  esac
+}
+cmdline_dodaj() {  # typ plik słowo
+  case $1 in
+    grub) sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/([\"'])\$/ $3\1/" "$2"
+          grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' "$2" || echo "GRUB_CMDLINE_LINUX_DEFAULT=\" $3\"" >> "$2" ;;
+    wpis) sed -i -E "/^options/ s/\$/ $3/" "$2" ;;
+    cmdline) sed -i -E "1 s/\$/ $3/" "$2" ;;
+  esac
+}
+cmdline_usun() {  # typ plik słowo – usuwa „ słowo” dodane przez nas
+  case $1 in
+    grub) sed -i -E "/^GRUB_CMDLINE_LINUX_DEFAULT=/ s/ $3([ \"'])/\1/" "$2" ;;
+    wpis) sed -i -E "/^options/ s/ $3( |\$)/\1/" "$2" ;;
+    cmdline) sed -i -E "1 s/ $3( |\$)/\1/" "$2" ;;
+  esac
+}
+
+plymouth_motyw() {  # obecny motyw Plymouth
+  if [ -L "$PT/default.plymouth" ] && command -v update-alternatives >/dev/null; then
+    readlink -f "$PT/default.plymouth"
+  elif command -v plymouth-set-default-theme >/dev/null; then
+    plymouth-set-default-theme 2>/dev/null
+  fi
+}
+plymouth_ustaw() {  # nazwa motywu albo ścieżka .plymouth (Debian/Ubuntu)
+  local m=$1
+  if [ -L "$PT/default.plymouth" ] && command -v update-alternatives >/dev/null; then
+    case $m in /*) ;; *) m="$PT/$m/$m.plymouth" ;; esac
+    update-alternatives --install "$PT/default.plymouth" default.plymouth "$m" 100 >/dev/null 2>&1
+    update-alternatives --set default.plymouth "$m" >/dev/null
+  else
+    plymouth-set-default-theme "$(basename "${m%.plymouth}")"
+  fi
+}
+
+# ---------------------------------------------------------------- zastosuj
+zastosuj() {
+  local zmiana_initramfs=0 zmiana_grub=0 f linia typ plik slowo
+
+  # 1. Plymouth: theme + initramfs hook
+  if [ -d "$ZRODLO/plymouth" ] && { command -v plymouth-set-default-theme >/dev/null || [ -L "$PT/default.plymouth" ]; }; then
+    mkdir -p "$PT/orbita"
+    cp -f "$ZRODLO/plymouth/"* "$PT/orbita/"
+    if [ ! -f "$STAN/plymouth-poprzedni" ]; then
+      zapisz plymouth-poprzedni "$(plymouth_motyw)"
+    fi
+    if [ "$(basename "$(plymouth_motyw)" .plymouth)" != orbita ]; then
+      plymouth_ustaw orbita && ok "animacja startu: motyw Orbita"
+    fi
+    zmiana_initramfs=1
+    if command -v mkinitcpio >/dev/null; then
+      f=$(mkinitcpio_plik)
+      if [ -z "$f" ]; then
+        uwaga "nie znalazłem HOOKS w mkinitcpio.conf – dodaj ręcznie hook „plymouth” po „udev”/„systemd”"
+      elif grep -Eq '^HOOKS=.*[( ]plymouth[ )]' "$f"; then
+        :
+      elif ! grep -Eq '^HOOKS=\(.*\)' "$f"; then
+        uwaga "HOOKS w $f ma kilka linii – dodaj ręcznie hook „plymouth” po „udev”/„systemd”"
+      elif [ ! -f /usr/lib/initcpio/install/plymouth ]; then
+        uwaga "brak hooka plymouth w mkinitcpio (pakiet plymouth?)"
+      elif grep -Eq '^HOOKS=.*[( ](systemd|udev)[ )]' "$f"; then
+        sed -i -E '/^HOOKS=/ s/([( ])(systemd|udev)([ )])/\1\2 plymouth\3/' "$f"
+        zapisz hook "$f"
+        ok "hook plymouth w $f"
+      else
+        uwaga "HOOKS bez udev/systemd w $f – nie ruszam"
+      fi
+    elif command -v dracut >/dev/null && [ ! -f /etc/dracut.conf.d/90-orbita-plymouth.conf ]; then
+      echo 'add_dracutmodules+=" plymouth "' > /etc/dracut.conf.d/90-orbita-plymouth.conf
+      zapisz dracut /etc/dracut.conf.d/90-orbita-plymouth.conf
+    fi
+
+    # „quiet splash” w parametrach jądra (Ubuntu/Fedora mają już splash/rhgb – wtedy nic)
+    local cele
+    cele=$(cmdline_cele)
+    if [ -z "$cele" ]; then
+      uwaga "nie znalazłem GRUB-a ani systemd-boot – dopisz „quiet splash” do parametrów jądra sam"
+    fi
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      typ=${c%%:*}; plik=${c#*:}
+      linia=$(cmdline_linia "$typ" "$plik")
+      if ma_slowo "$linia" splash || ma_slowo "$linia" rhgb; then continue; fi
+      for slowo in quiet splash; do
+        linia=$(cmdline_linia "$typ" "$plik")
+        ma_slowo "$linia" "$slowo" && continue
+        cmdline_dodaj "$typ" "$plik" "$slowo"
+        if ma_slowo "$(cmdline_linia "$typ" "$plik")" "$slowo"; then
+          zapisz cmdline "$typ:$plik:$slowo"
+          [ "$typ" = grub ] && zmiana_grub=1
+        else
+          uwaga "nie umiem dopisać „$slowo” w $plik – dopisz sam"
+        fi
+      done
+      ok "„quiet splash” w $plik"
+    done <<< "$cele"
+  else
+    uwaga "brak Plymouth – pomijam animację startu"
+  fi
+
+  # 2. GRUB: theme
+  local gk
+  if [ -f "$DG" ] && gk=$(grub_katalog) && [ -d "$ZRODLO/grub" ]; then
+    mkdir -p "$gk/themes/orbita"
+    cp -f "$ZRODLO/grub/"* "$gk/themes/orbita/"
+    if ! grep -qx "GRUB_THEME=\"$gk/themes/orbita/theme.txt\"" "$DG"; then
+      if [ ! -f "$STAN/grub-theme" ]; then
+        zapisz grub-theme "$(grep '^GRUB_THEME=' "$DG" | tail -1)"
+      fi
+      if grep -q '^GRUB_THEME=' "$DG"; then
+        sed -i "s|^GRUB_THEME=.*|GRUB_THEME=\"$gk/themes/orbita/theme.txt\"|" "$DG"
+      else
+        echo "GRUB_THEME=\"$gk/themes/orbita/theme.txt\"" >> "$DG"
+      fi
+    fi
+    grep -q '^GRUB_TERMINAL_OUTPUT=.*console' "$DG" && uwaga "GRUB_TERMINAL_OUTPUT=console – menu zostanie tekstowe"
+    grep -Eq '^GRUB_TIMEOUT_STYLE=hidden|^GRUB_TIMEOUT=0$' "$DG" && uwaga "menu GRUB jest ukryte (GRUB_TIMEOUT) – motyw zobaczysz po przytrzymaniu Shift/Esc"
+    zmiana_grub=1
+  fi
+
+  # 3. rebuild; on failure put everything back
+  if [ $zmiana_grub -eq 1 ]; then
+    echo "  … odświeżam menu GRUB"
+    if ! grub_mkconfig >/tmp/orbita-grub.log 2>&1; then
+      tail -5 /tmp/orbita-grub.log
+      uwaga "grub-mkconfig się nie udał – cofam zmiany"
+      przywroc; return 1
+    fi
+    ok "menu GRUB"
+  fi
+  if [ $zmiana_initramfs -eq 1 ]; then
+    echo "  … przebudowuję initramfs (to chwilę trwa)"
+    if ! przebuduj_initramfs >/tmp/orbita-initramfs.log 2>&1; then
+      tail -8 /tmp/orbita-initramfs.log
+      uwaga "przebudowa initramfs się nie udała – cofam zmiany"
+      przywroc; return 1
+    fi
+    ok "initramfs z animacją Orbity"
+  fi
+  return 0
+}
+
+# ---------------------------------------------------------------- przywroc
+przywroc() {
+  local zmiana_initramfs=0 zmiana_grub=0 c typ reszta plik slowo gk stara
+  if [ -f "$STAN/cmdline" ]; then
+    while IFS= read -r c; do
+      [ -n "$c" ] || continue
+      typ=${c%%:*}; reszta=${c#*:}; plik=${reszta%:*}; slowo=${reszta##*:}
+      [ -f "$plik" ] && cmdline_usun "$typ" "$plik" "$slowo"
+      [ "$typ" = grub ] && zmiana_grub=1
+    done < <(tac "$STAN/cmdline")
+  fi
+  if [ -f "$STAN/hook" ]; then
+    while IFS= read -r plik; do
+      [ -f "$plik" ] && sed -i -E '/^HOOKS=/ s/ plymouth([ )])/\1/' "$plik"
+    done < "$STAN/hook"
+    zmiana_initramfs=1
+  fi
+  if [ -f "$STAN/dracut" ]; then
+    rm -f /etc/dracut.conf.d/90-orbita-plymouth.conf
+    zmiana_initramfs=1
+  fi
+  if [ -f "$STAN/plymouth-poprzedni" ]; then
+    stara=$(head -1 "$STAN/plymouth-poprzedni")
+    if [ -n "$stara" ] && [ "$(basename "$stara" .plymouth)" != orbita ]; then
+      plymouth_ustaw "$stara" >/dev/null 2>&1 || true
+    fi
+    if [ -L "$PT/default.plymouth" ] && command -v update-alternatives >/dev/null; then
+      update-alternatives --remove default.plymouth "$PT/orbita/orbita.plymouth" >/dev/null 2>&1 || true
+    fi
+    zmiana_initramfs=1
+  fi
+  rm -rf "$PT/orbita"
+  if [ -f "$DG" ] && grep -q '^GRUB_THEME=.*/themes/orbita/' "$DG"; then
+    stara=""
+    [ -f "$STAN/grub-theme" ] && stara=$(head -1 "$STAN/grub-theme")
+    if [ -n "$stara" ]; then
+      sed -i "\|^GRUB_THEME=.*/themes/orbita/|c\\$stara" "$DG"
+    else
+      sed -i '\|^GRUB_THEME=.*/themes/orbita/|d' "$DG"
+    fi
+    zmiana_grub=1
+  fi
+  if gk=$(grub_katalog); then rm -rf "$gk/themes/orbita"; fi
+  rm -rf "$STAN"
+  if [ $zmiana_grub -eq 1 ]; then
+    grub_mkconfig >/tmp/orbita-grub.log 2>&1 && ok "menu GRUB jak wcześniej" || uwaga "grub-mkconfig: zobacz /tmp/orbita-grub.log"
+  fi
+  if [ $zmiana_initramfs -eq 1 ]; then
+    echo "  … przebudowuję initramfs"
+    przebuduj_initramfs >/tmp/orbita-initramfs.log 2>&1 && ok "animacja startu jak wcześniej" || uwaga "initramfs: zobacz /tmp/orbita-initramfs.log"
+  fi
+  return 0
+}
+
+stan() {
+  echo "Animacja startu: $(basename "$(plymouth_motyw 2>/dev/null || echo '?')" .plymouth)"
+  if [ -f "$DG" ]; then echo "Motyw GRUB: $(grep '^GRUB_THEME=' "$DG" | tail -1 | cut -d= -f2-)"; fi
+  [ -d "$STAN" ] && echo "Zmiany Orbity: $(cat "$STAN"/* 2>/dev/null | tr '\n' ' ')"
+  return 0
+}
+
+case "${1:-stan}" in
+  zastosuj) zastosuj ;;
+  przywroc|przywróć) przywroc ;;
+  stan) stan ;;
+  *) echo "użycie: orbita-start zastosuj | przywroc | stan"; exit 2 ;;
+esac

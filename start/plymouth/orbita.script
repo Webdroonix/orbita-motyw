@@ -1,0 +1,200 @@
+# Orbita – ekran ładowania systemu (Plymouth). © 2026 Webdroonix
+# Planeta Orbity na rozmytym niebie, księżyc krąży po orbicie (raz przed, raz za planetą),
+# poświata pulsuje, pod spodem pasek postępu; okno hasła do zaszyfrowanego dysku.
+
+Window.SetBackgroundTopColor(0.020, 0.024, 0.059);
+Window.SetBackgroundBottomColor(0.039, 0.043, 0.118);
+
+ekran.x = Window.GetX();
+ekran.y = Window.GetY();
+ekran.w = Window.GetWidth();
+ekran.h = Window.GetHeight();
+
+#----------------------------------------- tło: rozmyta tapeta Orbity, przycięta do ekranu
+tlo.obraz = Image("tlo.png");
+tlo.skala = Math.Max(ekran.w / tlo.obraz.GetWidth(), ekran.h / tlo.obraz.GetHeight());
+tlo.w = Math.Int(tlo.obraz.GetWidth() * tlo.skala) + 1;
+tlo.h = Math.Int(tlo.obraz.GetHeight() * tlo.skala) + 1;
+tlo.sprite = Sprite(tlo.obraz.Scale(tlo.w, tlo.h));
+tlo.sprite.SetPosition(ekran.x + (ekran.w - tlo.w) / 2, ekran.y + (ekran.h - tlo.h) / 2, -100);
+
+#----------------------------------------- planeta, poświata, księżyc
+planeta.rozmiar = Math.Int(Math.Min(ekran.w, ekran.h) * 0.36);
+planeta.x = ekran.x + ekran.w / 2;
+planeta.y = ekran.y + ekran.h * 0.43;
+planeta.sprite = Sprite(Image("planeta.png").Scale(planeta.rozmiar, planeta.rozmiar));
+planeta.sprite.SetPosition(planeta.x - planeta.rozmiar / 2, planeta.y - planeta.rozmiar / 2, 10);
+
+poswiata.rozmiar = Math.Int(planeta.rozmiar * 1.1);
+poswiata.sprite = Sprite(Image("poswiata.png").Scale(poswiata.rozmiar, poswiata.rozmiar));
+poswiata.sprite.SetPosition(planeta.x - poswiata.rozmiar / 2, planeta.y - poswiata.rozmiar / 2, 5);
+
+# orbita księżyca: elipsa jak pierścień w logo (pochylona o 22°), trochę od niego większa
+ksiezyc.rozmiar = Math.Int(planeta.rozmiar * 172 / 840);
+ksiezyc.sprite = Sprite(Image("ksiezyc.png").Scale(ksiezyc.rozmiar, ksiezyc.rozmiar));
+orbita.rx = planeta.rozmiar * 405 / 840;
+orbita.ry = planeta.rozmiar * 138 / 840;
+orbita.cos = Math.Cos(22 * Math.Pi / 180);
+orbita.sin = Math.Sin(22 * Math.Pi / 180);
+orbita.kat = -0.6;
+orbita.puls = 0;
+
+fun odswiez()
+  {
+    orbita.kat += 0.021;
+    orbita.puls += 0.035;
+    X = orbita.rx * Math.Cos(orbita.kat);
+    Y = orbita.ry * Math.Sin(orbita.kat);
+    x = planeta.x + X * orbita.cos + Y * orbita.sin;
+    y = planeta.y - X * orbita.sin + Y * orbita.cos;
+    z = 6;
+    if (Y > 0)
+      z = 20;
+    ksiezyc.sprite.SetPosition(x - ksiezyc.rozmiar / 2, y - ksiezyc.rozmiar / 2, z);
+    poswiata.sprite.SetOpacity(0.6 + 0.4 * Math.Sin(orbita.puls));
+  }
+
+Plymouth.SetRefreshFunction(odswiez);
+
+#----------------------------------------- pasek postępu
+pasek.w = Math.Int(planeta.rozmiar * 0.85);
+pasek.h = Math.Int(Math.Max(5, ekran.h / 200));
+pasek.x = planeta.x - pasek.w / 2;
+pasek.y = planeta.y + planeta.rozmiar * 0.58;
+pasek.tlo = Sprite(Image("pasek-tlo.png").Scale(pasek.w, pasek.h));
+pasek.tlo.SetPosition(pasek.x, pasek.y, 10);
+pasek.pelny = Image("pasek.png");
+pasek.sprite = Sprite();
+pasek.sprite.SetPosition(pasek.x, pasek.y, 11);
+pasek.szer = 0;
+
+fun postep(czas, ile)
+  {
+    w = Math.Int(pasek.w * ile);
+    if (w < pasek.h)
+      w = pasek.h;
+    if (w != pasek.szer)
+      {
+        pasek.szer = w;
+        pasek.sprite.SetImage(pasek.pelny.Scale(w, pasek.h));
+      }
+  }
+
+Plymouth.SetBootProgressFunction(postep);
+
+# przy wyłączaniu i restarcie bez paska
+tryb = Plymouth.GetMode();
+if (tryb == "shutdown" || tryb == "reboot")
+  {
+    pasek.tlo.SetOpacity(0);
+    pasek.sprite.SetOpacity(0);
+  }
+
+#----------------------------------------- okno hasła (zaszyfrowany dysk) i pytania
+okno.obraz = Image("okno.png");
+okno.w = okno.obraz.GetWidth();
+okno.h = okno.obraz.GetHeight();
+okno.x = ekran.x + (ekran.w - okno.w) / 2;
+okno.y = planeta.y + planeta.rozmiar * 0.50;
+okno.sprite = Sprite(okno.obraz);
+okno.sprite.SetPosition(okno.x, okno.y, 50);
+okno.sprite.SetOpacity(0);
+
+pole.obraz = Image("pole.png");
+pole.w = pole.obraz.GetWidth();
+pole.h = pole.obraz.GetHeight();
+pole.x = okno.x + (okno.w - pole.w) / 2;
+pole.y = okno.y + okno.h - pole.h - 30;
+pole.sprite = Sprite(pole.obraz);
+pole.sprite.SetPosition(pole.x, pole.y, 51);
+pole.sprite.SetOpacity(0);
+
+napis.sprite = Sprite();
+napis.sprite.SetOpacity(0);
+tekst.sprite = Sprite();
+tekst.sprite.SetOpacity(0);
+
+haslo.kropka_obraz = Image("kropka.png");
+haslo.odstep = haslo.kropka_obraz.GetWidth() + 9;
+haslo.max = Math.Int((pole.w - 40) / haslo.odstep);
+haslo.ile = 0;
+
+fun pokaz_okno(pytanie)
+  {
+    if (pytanie == "")
+      pytanie = "Hasło do dysku";
+    obraz = Image.Text(pytanie, 0.91, 0.90, 0.96, 1, "Sans 13");
+    napis.sprite.SetImage(obraz);
+    napis.sprite.SetPosition(okno.x + (okno.w - obraz.GetWidth()) / 2, okno.y + 34, 52);
+    okno.sprite.SetOpacity(1);
+    pole.sprite.SetOpacity(1);
+    napis.sprite.SetOpacity(1);
+    pasek.tlo.SetOpacity(0);
+    pasek.sprite.SetOpacity(0);
+  }
+
+fun kropki(ile)
+  {
+    for (i = 0; i < haslo.ile || i < ile; i++)
+      {
+        if (!haslo.kropka[i])
+          {
+            haslo.kropka[i] = Sprite(haslo.kropka_obraz);
+            haslo.kropka[i].SetPosition(pole.x + 20 + i * haslo.odstep,
+                                        pole.y + (pole.h - haslo.kropka_obraz.GetHeight()) / 2, 53);
+          }
+        if (i < ile && i < haslo.max)
+          haslo.kropka[i].SetOpacity(1);
+        else
+          haslo.kropka[i].SetOpacity(0);
+      }
+    if (ile > haslo.ile)
+      haslo.ile = ile;
+  }
+
+fun tryb_haslo(pytanie, ile)
+  {
+    pokaz_okno(pytanie);
+    tekst.sprite.SetOpacity(0);
+    kropki(ile);
+  }
+
+fun tryb_pytanie(pytanie, wpisane)
+  {
+    pokaz_okno(pytanie);
+    kropki(0);
+    obraz = Image.Text(wpisane, 0.91, 0.90, 0.96, 1, "Sans 13");
+    tekst.sprite.SetImage(obraz);
+    tekst.sprite.SetPosition(pole.x + 18, pole.y + (pole.h - obraz.GetHeight()) / 2, 53);
+    tekst.sprite.SetOpacity(1);
+  }
+
+fun tryb_normalny()
+  {
+    okno.sprite.SetOpacity(0);
+    pole.sprite.SetOpacity(0);
+    napis.sprite.SetOpacity(0);
+    tekst.sprite.SetOpacity(0);
+    kropki(0);
+    if (tryb != "shutdown" && tryb != "reboot")
+      {
+        pasek.tlo.SetOpacity(1);
+        pasek.sprite.SetOpacity(1);
+      }
+  }
+
+Plymouth.SetDisplayPasswordFunction(tryb_haslo);
+Plymouth.SetDisplayQuestionFunction(tryb_pytanie);
+Plymouth.SetDisplayNormalFunction(tryb_normalny);
+
+#----------------------------------------- komunikaty (np. „sprawdzanie dysku”)
+komunikat.sprite = Sprite();
+
+fun pokaz_komunikat(tresc)
+  {
+    obraz = Image.Text(tresc, 0.64, 0.64, 0.76, 1, "Sans 11");
+    komunikat.sprite.SetImage(obraz);
+    komunikat.sprite.SetPosition(ekran.x + (ekran.w - obraz.GetWidth()) / 2, ekran.y + ekran.h * 0.92, 60);
+  }
+
+Plymouth.SetDisplayMessageFunction(pokaz_komunikat);
