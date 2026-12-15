@@ -129,7 +129,7 @@ def orbit_planet(im, cx, cy, r, tilt=-16):
     return pim
 
 
-def base_scene():
+def base_scene(with_planet=True):
     img = sky()
     # big flat planets like in the Orbita app
     img = glow(img, 0.20 * W, 0.16 * H, 0.42 * H, rgb('#5b2bd6'), 0.22)
@@ -140,7 +140,8 @@ def base_scene():
     img = planet(img, 0.60 * W, 1.12 * H, 0.38 * H, rgb('#5b2a70'), rgb('#22102e'), alpha=0.88, light=(-0.3, -0.9))
     im = to_image(img).convert('RGBA')
     stars(im)
-    im = orbit_planet(im, int(0.66 * W), int(0.60 * H), int(0.085 * H))
+    if with_planet:
+        im = orbit_planet(im, int(0.66 * W), int(0.60 * H), int(0.085 * H))
     return im
 
 
@@ -352,7 +353,10 @@ if __name__ == '__main__':
     for size in (256, 512):
         planet_icon(size).save(os.path.join(OUT, f'orbita-ikona-{size}.png'), optimize=True)
     if START:
-        boot_images(login, lg)
+        # boot screens have the planet in the middle already – background without the second one
+        empty = base_scene(with_planet=False).convert('RGB').filter(ImageFilter.GaussianBlur(22))
+        empty = Image.blend(empty, Image.new('RGB', empty.size, (5, 6, 15)), 0.30)
+        boot_images(empty, lg)
     for name, im in (('orbita', plain), ('orbita-swieta', xmas)):
         im.convert('RGB').resize((1280, 720), Image.LANCZOS).save(os.path.join(OUT, f'podglad-{name}.jpg'), quality=88)
     print('tapety gotowe:', sorted(os.listdir(OUT)))
