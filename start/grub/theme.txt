@@ -6,10 +6,6 @@ terminal-font: "@F16@"
 message-font: "@F16@"
 message-color: "#c9c6e6"
 terminal-box: "menu_*.png"
-terminal-left: "50%-450"
-terminal-top: "30%"
-terminal-width: 900
-terminal-height: 50%
 
 + image {
   left = 50%-165

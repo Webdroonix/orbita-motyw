@@ -133,24 +133,34 @@ jobs:
           s.send(b'screendump /tmp/grub.ppm\n'); time.sleep(3); s.send(b'quit\n'); time.sleep(1)
           PY
           magick /tmp/grub.ppm -quality 88 strona/podglad/start-grub.jpg && echo "zrzut GRUB"
-      - name: Podgląd animacji startu (Plymouth)
+      - name: Podgląd animacji startu (prawdziwe jądro + initramfs w QEMU)
         continue-on-error: true
         run: |
-          ls /usr/lib/plymouth/renderers/ || true
-          [ -f /usr/lib/plymouth/renderers/x11.so ] || { echo "brak renderera x11 – bez podglądu"; exit 0; }
-          Xvfb :77 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
-          export DISPLAY=:77
-          # the runner's console is a serial port (ttyS0): without --ignore-serial-consoles Plymouth draws text there
-          plymouthd --debug --debug-file=/tmp/ply.log --ignore-serial-consoles --kernel-command-line="quiet splash plymouth.ignore-udev"
-          plymouth --ping && echo "plymouthd działa"
-          plymouth show-splash; sleep 7
-          import -window root /tmp/ply1.png
-          plymouth ask-for-password --prompt="Hasło do dysku" >/dev/null 2>&1 & sleep 4
-          import -window root /tmp/ply2.png
-          plymouth quit || true
-          grep -iE "renderer|x11|device|display|script|error|parse|fail" /tmp/ply.log | cut -c1-200 | tail -45 || true
-          magick /tmp/ply1.png -trim +repage -quality 88 strona/podglad/start-animacja.jpg && echo "zrzut animacji"
-          magick /tmp/ply2.png -trim +repage -quality 88 strona/podglad/start-haslo.jpg && echo "zrzut hasła"
+          # initramfs like on a real PC, but with all graphics drivers (no autodetect in a container)
+          mkinitcpio -k /boot/vmlinuz-linux -S autodetect -g /tmp/podglad.img >/tmp/mk.log 2>&1 || { tail -5 /tmp/mk.log; exit 1; }
+          lsinitcpio /tmp/podglad.img | grep -E 'themes/orbita/orbita.script|bochs' | head -3
+          # no such root disk → the initramfs waits for it with the splash on screen (like a slow disk)
+          qemu-system-x86_64 -m 1536 -kernel /boot/vmlinuz-linux -initrd /tmp/podglad.img \
+            -append "quiet splash root=UUID=0rb17a00-0000-0000-0000-000000000000 rd.udev.log_level=3 loglevel=3" \
+            -vga std -display none -nic none -monitor unix:/tmp/qmon2,server,nowait &
+          for t in 35 50 65 80; do
+            sleep 15
+            python - "$t" <<'PY'
+          import socket, sys, time
+          s = socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon2'); time.sleep(0.3); s.recv(65536)
+          s.send(f'screendump /tmp/start-{sys.argv[1]}.ppm\n'.encode()); time.sleep(2)
+          PY
+            magick /tmp/start-$t.ppm /tmp/start-$t.png && echo "zrzut po ~${t} s"
+          done
+          python - <<'PY'
+          import socket, time
+          s = socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon2'); time.sleep(0.3); s.recv(65536); s.send(b'quit\n'); time.sleep(1)
+          PY
+          # the most colourful frame = the splash (not the black/text ones)
+          best=$(for f in /tmp/start-*.png; do echo "$(magick $f -colorspace HSL -channel G -separate -format '%[fx:mean]' info:) $f"; done | sort -rn | head -1 | cut -d' ' -f2)
+          echo "najlepszy: $best"
+          magick "$best" -quality 90 strona/podglad/start-animacja.jpg
+          mkdir -p strona/podglad/klatki && for f in /tmp/start-*.png; do magick $f -resize 50% -quality 80 strona/podglad/klatki/$(basename $f .png).jpg; done
       - name: Test odinstalowania
         run: |
           G=/usr/share/gnome-shell/gnome-shell-theme.gresource
