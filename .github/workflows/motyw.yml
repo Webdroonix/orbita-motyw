@@ -119,14 +119,14 @@ jobs:
             for f in $I/boot/grub/themes/orbita/*.pf2; do echo "loadfont /boot/grub/themes/orbita/$(basename $f)"; done
             echo 'terminal_output gfxterm'
             echo 'set theme=/boot/grub/themes/orbita/theme.txt'
-            echo 'set timeout=30'
+            echo 'set timeout=-1'
             echo 'menuentry "Arch Linux" { true }'
             echo 'menuentry "Advanced options for Arch Linux" { true }'
             echo 'menuentry "UEFI Firmware Settings" { true }'
           } > $I/boot/grub/grub.cfg
           grub-mkrescue -o /tmp/grub.iso $I >/tmp/mkrescue.log 2>&1 || { tail -5 /tmp/mkrescue.log; exit 1; }
           qemu-system-x86_64 -m 512 -cdrom /tmp/grub.iso -vga std -display none -nic none -monitor unix:/tmp/qmon,server,nowait &
-          sleep 40
+          sleep 30
           python - <<'PY'
           import socket, time
           s = socket.socket(socket.AF_UNIX); s.connect('/tmp/qmon'); time.sleep(0.5); s.recv(65536)
@@ -140,14 +140,15 @@ jobs:
           [ -f /usr/lib/plymouth/renderers/x11.so ] || { echo "brak renderera x11 – bez podglądu"; exit 0; }
           Xvfb :77 -screen 0 1600x900x24 >/dev/null 2>&1 & sleep 2
           export DISPLAY=:77
-          plymouthd --debug --debug-file=/tmp/ply.log --kernel-command-line="quiet splash plymouth.ignore-udev"
+          # the runner's console is a serial port (ttyS0): without --ignore-serial-consoles Plymouth draws text there
+          plymouthd --debug --debug-file=/tmp/ply.log --ignore-serial-consoles --kernel-command-line="quiet splash plymouth.ignore-udev"
           plymouth --ping && echo "plymouthd działa"
           plymouth show-splash; sleep 7
           import -window root /tmp/ply1.png
           plymouth ask-for-password --prompt="Hasło do dysku" >/dev/null 2>&1 & sleep 4
           import -window root /tmp/ply2.png
           plymouth quit || true
-          grep -iE "script|error|theme" /tmp/ply.log | grep -v "^$" | tail -25 || true
+          grep -iE "renderer|x11|device|display|script|error|parse|fail" /tmp/ply.log | cut -c1-200 | tail -45 || true
           magick /tmp/ply1.png -trim +repage -quality 88 strona/podglad/start-animacja.jpg && echo "zrzut animacji"
           magick /tmp/ply2.png -trim +repage -quality 88 strona/podglad/start-haslo.jpg && echo "zrzut hasła"
       - name: Test odinstalowania
