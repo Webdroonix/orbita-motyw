@@ -68,7 +68,8 @@ jobs:
           chown -R tester /home/tester/.config
           zrzut() {  # nazwa polecenie...
             n=$1; shift
-            sudo -u tester env HOME=/home/tester GSK_RENDERER=cairo GDK_BACKEND=x11 GTK_THEME=${GT:-} NO_AT_BRIDGE=1 \
+            # GTK_THEME only when given: even an empty GTK_THEME makes GTK4 ignore the user's settings and gtk.css
+            sudo -u tester env HOME=/home/tester GSK_RENDERER=cairo GDK_BACKEND=x11 ${GT:+GTK_THEME=$GT} NO_AT_BRIDGE=1 \
               dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash -c "$* >/dev/null 2>&1 & sleep 9; import -window root /tmp/$n.png; kill %1" || true
             [ -f /tmp/$n.png ] && convert /tmp/$n.png -quality 88 strona/podglad/$n.jpg && echo "zrzut $n"
           }
