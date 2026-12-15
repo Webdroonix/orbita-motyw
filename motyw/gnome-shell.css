@@ -1,0 +1,51 @@
+/* Orbita – górny pasek, menu, dok i powiadomienia GNOME. © 2026 Webdroonix
+   Zmienia tylko kolory i zaokrąglenia, resztę bierze z wbudowanego motywu. */
+
+#panel { background-color: rgba(5, 6, 15, 0.78); }
+#panel.unlock-screen, #panel.login-screen, #panel.lock-screen { background-color: transparent; }
+#panel .panel-button { border-radius: 99px; }
+#panel .panel-button:hover { background-color: rgba(139, 92, 246, 0.28); }
+#panel .panel-button:active, #panel .panel-button:checked, #panel .panel-button:focus { background-color: rgba(139, 92, 246, 0.45); }
+
+.popup-menu-content, .candidate-popup-content {
+  background-color: rgba(14, 16, 34, 0.97);
+  border: 1px solid rgba(139, 92, 246, 0.32);
+  border-radius: 20px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+.quick-settings { border-radius: 28px; }
+.quick-toggle:checked, .quick-menu-toggle .quick-toggle:checked, .quick-menu-toggle .quick-toggle-arrow:checked {
+  background-color: #8b5cf6; color: #ffffff;
+}
+.popup-menu-item:hover, .popup-menu-item:focus { background-color: rgba(139, 92, 246, 0.22); }
+.slider { -barlevel-active-background-color: #8b5cf6; }
+
+.message, .notification-banner {
+  background-color: rgba(20, 22, 46, 0.96);
+  border: 1px solid rgba(139, 92, 246, 0.22);
+  border-radius: 18px;
+}
+.osd-window {
+  background-color: rgba(14, 16, 34, 0.92);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 24px;
+}
+.switcher-list, .workspace-switcher, .resize-popup {
+  background-color: rgba(14, 16, 34, 0.95);
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 24px;
+}
+.modal-dialog {
+  background-color: #0e1022;
+  border: 1px solid rgba(139, 92, 246, 0.3);
+  border-radius: 24px;
+}
+
+#dash .dash-background {
+  background-color: rgba(14, 16, 34, 0.82);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  border-radius: 26px;
+}
+.search-entry { border-radius: 16px; background-color: rgba(255, 255, 255, 0.08); }
+.search-entry:focus { border: 2px solid #8b5cf6; }
+.workspace-thumbnail, .workspace-background { border-radius: 22px; }

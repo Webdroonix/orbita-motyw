@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a0b3d"/><stop offset=".55" stop-color="#0b0f2e"/><stop offset="1" stop-color="#03111f"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".52" r=".5">
+      <stop offset="0" stop-color="#7c5cff" stop-opacity=".55"/><stop offset=".6" stop-color="#22d3ee" stop-opacity=".12"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="planet" x1=".15" y1=".1" x2=".85" y2=".95">
+      <stop offset="0" stop-color="#f0abfc"/><stop offset=".35" stop-color="#a78bfa"/><stop offset=".7" stop-color="#6366f1"/><stop offset="1" stop-color="#0e7490"/>
+    </linearGradient>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#22d3ee" stop-opacity=".1"/><stop offset=".35" stop-color="#67e8f9"/><stop offset=".65" stop-color="#e879f9"/><stop offset="1" stop-color="#e879f9" stop-opacity=".1"/>
+    </linearGradient>
+    <radialGradient id="shine" cx=".35" cy=".3" r=".45"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+    <clipPath id="front"><rect x="0" y="512" width="1024" height="512"/></clipPath>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="530" r="470" fill="url(#glow)"/>
+  <g fill="#fff">
+    <circle cx="180" cy="200" r="5" opacity=".8"/><circle cx="830" cy="170" r="4" opacity=".7"/><circle cx="880" cy="760" r="5" opacity=".6"/>
+    <circle cx="150" cy="800" r="3" opacity=".6"/><circle cx="300" cy="120" r="3" opacity=".5"/><circle cx="760" cy="900" r="3" opacity=".5"/>
+  </g>
+  <!-- back half of the orbit -->
+  <ellipse cx="512" cy="530" rx="380" ry="120" transform="rotate(-22 512 530)" fill="none" stroke="url(#ring)" stroke-width="26" opacity=".55"/>
+  <circle cx="512" cy="530" r="215" fill="url(#planet)"/>
+  <circle cx="512" cy="530" r="215" fill="url(#shine)"/>
+  <path d="M330 600 Q512 650 700 560" stroke="#fff" stroke-opacity=".18" stroke-width="18" fill="none" stroke-linecap="round"/>
+  <path d="M345 480 Q500 520 690 450" stroke="#fff" stroke-opacity=".12" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <!-- front half of the orbit over the planet -->
+  <g transform="rotate(-22 512 530)">
+    <ellipse cx="512" cy="530" rx="380" ry="120" fill="none" stroke="url(#ring)" stroke-width="30" clip-path="url(#front)"/>
+    <ellipse cx="512" cy="530" rx="380" ry="120" fill="none" stroke="#a5f3fc" stroke-width="40" clip-path="url(#front)" filter="url(#blur)" opacity=".5"/>
+  </g>
+  <!-- moon -->
+  <circle cx="842" cy="410" r="44" fill="#67e8f9" filter="url(#blur)" opacity=".8"/>
+  <circle cx="842" cy="410" r="34" fill="#ecfeff"/>
+</svg>

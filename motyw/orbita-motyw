@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# Orbita – motyw GNOME. © 2026 Webdroonix
+#   orbita-motyw swieta-auto   – w grudniu (1.12–6.01) świąteczna tapeta, potem zwykła
+#   orbita-motyw usun          – wszystko jak przed instalacją
+#   orbita-motyw stan
+set -uo pipefail
+DANE=${XDG_DATA_HOME:-$HOME/.local/share}/orbita-motyw
+KONF=${XDG_CONFIG_HOME:-$HOME/.config}
+T=/usr/share/backgrounds/orbita
+ZWYKLA="file://$T/orbita.jpg"
+SWIETA="file://$T/orbita-swieta.jpg"
+POCZ='/* ==== Orbita: początek ==== */'
+KON='/* ==== Orbita: koniec ==== */'
+
+swieta_teraz() {
+  local md
+  md=$(date +%m%d)
+  [ "$md" -ge 1201 ] || [ "$md" -le 0106 ]
+}
+
+swieta_auto() {
+  local teraz
+  teraz=$(gsettings get org.gnome.desktop.background picture-uri 2>/dev/null | tr -d "'")
+  # zmieniam tylko, jeśli tapeta jest od Orbity (nie ruszam Twojej własnej)
+  case "$teraz" in "$ZWYKLA"|"$SWIETA") ;; *) return 0 ;; esac
+  local cel=$ZWYKLA
+  swieta_teraz && cel=$SWIETA
+  if [ "$teraz" != "$cel" ]; then
+    gsettings set org.gnome.desktop.background picture-uri "$cel"
+    gsettings set org.gnome.desktop.background picture-uri-dark "$cel"
+    gsettings set org.gnome.desktop.screensaver picture-uri "$cel" 2>/dev/null || true
+  fi
+}
+
+wytnij_blok() {  # usuwa blok Orbity z pliku CSS (reszta pliku zostaje)
+  local f=$1
+  [ -f "$f" ] || return 0
+  awk -v p="$POCZ" -v k="$KON" '$0==p{s=1;next} $0==k{s=0;next} !s' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+  [ -s "$f" ] || rm -f "$f"
+}
+
+usun() {
+  echo "Usuwam motyw Orbita…"
+  if [ -f "$DANE/kopia-ustawien" ]; then
+    while IFS=$'\t' read -r schema klucz wartosc; do
+      [ -n "$schema" ] || continue
+      if [ "$wartosc" = "__domyslna__" ]; then
+        gsettings reset "$schema" "$klucz" 2>/dev/null || true
+      else
+        gsettings set "$schema" "$klucz" "$wartosc" 2>/dev/null || true
+      fi
+    done < "$DANE/kopia-ustawien"
+  fi
+  wytnij_blok "$KONF/gtk-4.0/gtk.css"
+  wytnij_blok "$KONF/gtk-3.0/gtk.css"
+  rm -rf "${XDG_DATA_HOME:-$HOME/.local/share}/themes/Orbita"
+  rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/org.gnome.Ptyxis/palettes/orbita.palette"
+  systemctl --user disable --now orbita-swieta.timer >/dev/null 2>&1 || true
+  rm -f "$KONF/systemd/user/orbita-swieta.service" "$KONF/systemd/user/orbita-swieta.timer"
+  systemctl --user daemon-reload >/dev/null 2>&1 || true
+  echo "Część systemowa (ekran logowania, tapety) – może zapytać o hasło:"
+  if [ -x /usr/local/bin/orbita-gdm ]; then sudo /usr/local/bin/orbita-gdm przywroc || true; fi
+  sudo rm -f /usr/local/bin/orbita-gdm /etc/pacman.d/hooks/orbita-gdm.hook /etc/apt/apt.conf.d/99orbita-gdm \
+    /etc/dconf/db/gdm.d/90-orbita /usr/share/gnome-background-properties/orbita.xml
+  sudo rm -rf /usr/share/orbita-motyw "$T"
+  command -v dconf >/dev/null && sudo dconf update 2>/dev/null || true
+  rm -rf "$DANE"
+  rm -f "$HOME/.local/bin/orbita-motyw"
+  echo "Gotowe. Wyloguj się i zaloguj, żeby zobaczyć poprzedni wygląd."
+  echo "(Ikony Papirus, czcionka Inter i kursor zostały – możesz je zostawić albo usunąć menedżerem pakietów.)"
+}
+
+case "${1:-stan}" in
+  swieta-auto) swieta_auto ;;
+  usun|usuń) usun ;;
+  stan)
+    echo "Tapeta: $(gsettings get org.gnome.desktop.background picture-uri)"
+    echo "Motyw powłoki: $(gsettings get org.gnome.shell.extensions.user-theme name 2>/dev/null || echo '?')"
+    [ -x /usr/local/bin/orbita-gdm ] && /usr/local/bin/orbita-gdm stan 2>/dev/null || true ;;
+  *) echo "użycie: orbita-motyw swieta-auto | usun | stan"; exit 2 ;;
+esac

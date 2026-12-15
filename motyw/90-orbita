@@ -1,0 +1,7 @@
+# Orbita – ekran logowania: ciemny, fioletowy akcent, logo Orbity
+[org/gnome/desktop/interface]
+color-scheme='prefer-dark'
+accent-color='purple'
+
+[org/gnome/login-screen]
+logo='/usr/share/backgrounds/orbita/orbita-logo.png'

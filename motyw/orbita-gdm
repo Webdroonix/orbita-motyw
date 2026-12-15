@@ -1,0 +1,87 @@
+#!/usr/bin/env bash
+# Orbita – tło i wygląd ekranu logowania GNOME (GDM). © 2026 Webdroonix
+# GDM nie ma ustawienia tła, więc do wbudowanego motywu GNOME
+# (gnome-shell-theme.gresource) doklejam kilka linijek CSS. Oryginał zostaje
+# w kopii obok; po aktualizacji GNOME hook pacmana / apt nakłada motyw ponownie.
+#   orbita-gdm zastosuj   – nałóż motyw
+#   orbita-gdm przywroc   – oryginalny ekran logowania
+#   orbita-gdm stan
+set -euo pipefail
+SRC=${ORBITA_GDM_SRC:-/usr/share/gnome-shell/gnome-shell-theme.gresource}
+KOPIA="$SRC.przed-orbita"
+CSS=${ORBITA_GDM_CSS:-/usr/share/orbita-motyw/gdm.css}
+ZNACZNIK='/* ==== orbita-gdm ==== */'
+P=/org/gnome/shell/theme
+
+if [ -z "${ORBITA_GDM_SRC:-}" ] && [ "$(id -u)" -ne 0 ] && [ "${1:-stan}" != stan ]; then
+  exec sudo "$0" "$@"
+fi
+
+ma_motyw() {  # $1 = plik .gresource
+  local r
+  for r in $(gresource list "$1" | grep '\.css$'); do
+    if gresource extract "$1" "$r" | grep -qF "$ZNACZNIK"; then return 0; fi
+  done
+  return 1
+}
+
+zastosuj() {
+  [ -f "$SRC" ] || { echo "Brak $SRC – tu nie ma GNOME, pomijam ekran logowania."; return 0; }
+  command -v glib-compile-resources >/dev/null || { echo "Brak glib-compile-resources (pakiet glib2-devel / libglib2.0-dev-bin)."; return 1; }
+  local baza
+  if ma_motyw "$SRC"; then
+    [ -f "$KOPIA" ] || { echo "Motyw już jest, ale brak kopii oryginału – nic nie robię."; return 1; }
+    baza=$KOPIA
+  else
+    cp -f "$SRC" "$KOPIA"   # świeży oryginał (np. po aktualizacji GNOME)
+    baza=$SRC
+  fi
+  W=$(mktemp -d)
+  trap 'rm -rf "$W"' EXIT
+  mkdir -p "$W/pliki"
+  {
+    echo '<?xml version="1.0" encoding="UTF-8"?>'
+    echo "<gresources><gresource prefix=\"$P\">"
+  } > "$W/motyw.xml"
+  local r rel n=0
+  for r in $(gresource list "$baza"); do
+    rel=${r#"$P"/}
+    mkdir -p "$W/pliki/$(dirname "$rel")"
+    gresource extract "$baza" "$r" > "$W/pliki/$rel"
+    case "$rel" in
+      */*) ;;
+      gnome-shell*.css)
+        printf '\n%s\n' "$ZNACZNIK" >> "$W/pliki/$rel"
+        cat "$CSS" >> "$W/pliki/$rel"
+        n=$((n + 1)) ;;
+    esac
+    echo "<file>$rel</file>" >> "$W/motyw.xml"
+  done
+  echo '</gresource></gresources>' >> "$W/motyw.xml"
+  [ "$n" -gt 0 ] || { echo "Nie znalazłem arkusza gnome-shell*.css – nieznana wersja GNOME, nic nie zmieniam."; return 1; }
+  glib-compile-resources --sourcedir="$W/pliki" --target="$W/nowy.gresource" "$W/motyw.xml"
+  # bezpiecznik: te same pliki co w oryginale i nasz motyw w środku
+  if ! diff <(gresource list "$baza" | sort) <(gresource list "$W/nowy.gresource" | sort) >/dev/null; then
+    echo "Błąd: nowy plik ma inną listę zasobów – nic nie zmieniam."; return 1
+  fi
+  ma_motyw "$W/nowy.gresource" || { echo "Błąd: brak motywu w nowym pliku – nic nie zmieniam."; return 1; }
+  install -m 644 "$W/nowy.gresource" "$SRC"
+  echo "Orbita: ekran logowania gotowy ($n arkusze). Zobaczysz go po wylogowaniu."
+}
+
+przywroc() {
+  if [ -f "$KOPIA" ]; then
+    install -m 644 "$KOPIA" "$SRC" && rm -f "$KOPIA"
+    echo "Przywrócono oryginalny ekran logowania."
+  else
+    echo "Brak kopii – ekran logowania jest oryginalny."
+  fi
+}
+
+case "${1:-stan}" in
+  zastosuj) zastosuj ;;
+  przywroc|przywróć) przywroc ;;
+  stan)
+    if [ -f "$SRC" ] && ma_motyw "$SRC"; then echo "Ekran logowania: motyw Orbita"; else echo "Ekran logowania: oryginalny"; fi ;;
+  *) echo "użycie: orbita-gdm zastosuj | przywroc | stan"; exit 2 ;;
+esac

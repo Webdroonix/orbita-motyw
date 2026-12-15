@@ -1,0 +1,48 @@
+/* Orbita – kolory aplikacji GTK4 / libadwaita (i GTK3 z motywem adw-gtk3). © 2026 Webdroonix */
+@define-color accent_color #b197fc;
+@define-color accent_bg_color #8b5cf6;
+@define-color accent_fg_color #ffffff;
+@define-color destructive_bg_color #e5484d;
+@define-color success_bg_color #10b981;
+@define-color window_bg_color #0b0d1a;
+@define-color window_fg_color #e9e8f5;
+@define-color view_bg_color #0e1022;
+@define-color view_fg_color #e9e8f5;
+@define-color headerbar_bg_color #11132a;
+@define-color headerbar_fg_color #e9e8f5;
+@define-color headerbar_backdrop_color #0b0d1a;
+@define-color headerbar_shade_color rgba(0, 0, 0, 0.4);
+@define-color sidebar_bg_color #0e1022;
+@define-color sidebar_fg_color #e9e8f5;
+@define-color sidebar_backdrop_color #0b0d1a;
+@define-color secondary_sidebar_bg_color #0c0e1e;
+@define-color secondary_sidebar_fg_color #e9e8f5;
+@define-color card_bg_color rgba(139, 92, 246, 0.08);
+@define-color card_fg_color #e9e8f5;
+@define-color dialog_bg_color #14162e;
+@define-color dialog_fg_color #e9e8f5;
+@define-color popover_bg_color #14162e;
+@define-color popover_fg_color #e9e8f5;
+@define-color thumbnail_bg_color #14162e;
+
+/* libadwaita 1.6+ czyta też zmienne CSS */
+:root {
+  --accent-color: #b197fc;
+  --accent-bg-color: #8b5cf6;
+  --accent-fg-color: #ffffff;
+  --window-bg-color: #0b0d1a;
+  --window-fg-color: #e9e8f5;
+  --view-bg-color: #0e1022;
+  --view-fg-color: #e9e8f5;
+  --headerbar-bg-color: #11132a;
+  --headerbar-fg-color: #e9e8f5;
+  --headerbar-backdrop-color: #0b0d1a;
+  --sidebar-bg-color: #0e1022;
+  --sidebar-fg-color: #e9e8f5;
+  --sidebar-backdrop-color: #0b0d1a;
+  --secondary-sidebar-bg-color: #0c0e1e;
+  --card-bg-color: rgba(139, 92, 246, 0.08);
+  --dialog-bg-color: #14162e;
+  --popover-bg-color: #14162e;
+  --thumbnail-bg-color: #14162e;
+}

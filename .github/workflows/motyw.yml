@@ -1,0 +1,96 @@
+# Orbita – motyw GNOME: tapety, test na czystym Archu z GNOME i GDM
+# (instalacja, ekran logowania, aktualizacja GNOME, odinstalowanie), zrzuty
+# aplikacji z motywem i publikacja na GitHub Pages.
+name: Motyw
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  motyw:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: Pakiety
+        run: |
+          pacman -Syu --noconfirm --needed git python-pillow python-numpy gnome-shell gdm glib2-devel gnome-shell-extensions \
+            gtk4-demos libadwaita-demos gtk3-demos xorg-server-xvfb xorg-xauth imagemagick sudo dconf mesa \
+            papirus-icon-theme inter-font adw-gtk-theme ttf-dejavu curl tar xz >/dev/null
+          gnome-shell --version
+      - uses: actions/checkout@v4
+      - name: Tapety
+        run: |
+          mkdir -p build/orbita-motyw/tapety
+          python tapety/generuj.py build/orbita-motyw/tapety
+          cp -r motyw build/orbita-motyw/
+          chmod +x build/orbita-motyw/motyw/*.sh build/orbita-motyw/motyw/orbita-gdm build/orbita-motyw/motyw/orbita-motyw
+          tar -C build -czf build/orbita-motyw.tar.gz orbita-motyw
+          ls -la build/orbita-motyw/tapety build/orbita-motyw.tar.gz
+      - name: Test instalacji (czysty Arch + GNOME + GDM)
+        run: |
+          useradd -m tester && echo 'tester ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/tester
+          G=/usr/share/gnome-shell/gnome-shell-theme.gresource
+          cp $G /tmp/oryginal.gresource
+          chmod -R a+rX build
+          sudo -u tester env XDG_CURRENT_DESKTOP=GNOME HOME=/home/tester dbus-run-session -- bash build/orbita-motyw/motyw/zainstaluj.sh
+          echo "--- sprawdzam"
+          sudo -u tester env HOME=/home/tester dbus-run-session -- bash -c '
+            for k in "org.gnome.desktop.background picture-uri" "org.gnome.desktop.interface color-scheme" "org.gnome.desktop.interface accent-color" \
+                     "org.gnome.desktop.interface icon-theme" "org.gnome.desktop.interface gtk-theme" "org.gnome.desktop.interface font-name" \
+                     "org.gnome.shell enabled-extensions" "org.gnome.shell.extensions.user-theme name"; do echo "$k = $(gsettings get $k)"; done'
+          sudo -u tester env HOME=/home/tester dbus-run-session -- gsettings get org.gnome.desktop.background picture-uri | grep -q orbita
+          sudo -u tester env HOME=/home/tester dbus-run-session -- gsettings get org.gnome.shell.extensions.user-theme name | grep -q Orbita
+          test -f /home/tester/.local/share/themes/Orbita/gnome-shell/gnome-shell.css && head -1 /home/tester/.local/share/themes/Orbita/gnome-shell/gnome-shell.css
+          grep -q "Orbita: początek" /home/tester/.config/gtk-4.0/gtk.css
+          /usr/local/bin/orbita-gdm stan | grep -q Orbita
+          gresource extract $G /org/gnome/shell/theme/$(gresource list $G | grep -o 'gnome-shell[a-z-]*\.css$' | head -1) | tail -12
+          cat /etc/dconf/db/gdm.d/90-orbita; ls /etc/pacman.d/hooks/
+          echo "--- test: drugie nałożenie i aktualizacja GNOME"
+          /usr/local/bin/orbita-gdm zastosuj
+          cmp -s $G.przed-orbita /tmp/oryginal.gresource && echo "kopia = oryginał"
+          cp /tmp/oryginal.gresource $G          # jak pacman przy aktualizacji gnome-shell
+          /usr/local/bin/orbita-gdm zastosuj
+          /usr/local/bin/orbita-gdm stan | grep -q Orbita
+          echo "--- test: przywracanie"
+          /usr/local/bin/orbita-gdm przywroc
+          cmp $G /tmp/oryginal.gresource && echo "przywrócony = oryginał (bajt w bajt)"
+          /usr/local/bin/orbita-gdm zastosuj
+      - name: Zrzuty aplikacji z motywem
+        run: |
+          mkdir -p strona/podglad
+          cp build/orbita-motyw/tapety/podglad-*.jpg strona/podglad/
+          for v in gtk-3.0 gtk-4.0; do mkdir -p /home/tester/.config/$v; printf '[Settings]\ngtk-icon-theme-name=Papirus-Dark\ngtk-font-name=Inter 11\ngtk-application-prefer-dark-theme=1\n' > /home/tester/.config/$v/settings.ini; done
+          chown -R tester /home/tester/.config
+          zrzut() {  # nazwa polecenie...
+            n=$1; shift
+            sudo -u tester env HOME=/home/tester GSK_RENDERER=cairo GDK_BACKEND=x11 GTK_THEME=${GT:-} NO_AT_BRIDGE=1 \
+              dbus-run-session -- xvfb-run -a -s "-screen 0 1400x900x24" bash -c "$* >/dev/null 2>&1 & sleep 9; import -window root /tmp/$n.png; kill %1" || true
+            [ -f /tmp/$n.png ] && convert /tmp/$n.png -quality 88 strona/podglad/$n.jpg && echo "zrzut $n"
+          }
+          zrzut aplikacje-adwaita adwaita-1-demo
+          zrzut aplikacje-gtk4 gtk4-widget-factory
+          GT=adw-gtk3-dark zrzut aplikacje-gtk3 gtk3-widget-factory
+          ls -la strona/podglad
+      - name: Test odinstalowania
+        run: |
+          G=/usr/share/gnome-shell/gnome-shell-theme.gresource
+          sudo -u tester env HOME=/home/tester dbus-run-session -- bash /home/tester/.local/bin/orbita-motyw usun
+          cmp $G /tmp/oryginal.gresource && echo "ekran logowania: oryginał"
+          sudo -u tester env HOME=/home/tester dbus-run-session -- gsettings get org.gnome.desktop.background picture-uri
+          if sudo -u tester env HOME=/home/tester dbus-run-session -- gsettings get org.gnome.desktop.background picture-uri | grep -q orbita; then echo "tapeta została!"; exit 1; fi
+          if grep -qs "Orbita" /home/tester/.config/gtk-4.0/gtk.css; then echo "gtk.css został!"; exit 1; fi
+          test ! -e /usr/local/bin/orbita-gdm && test ! -e /usr/share/backgrounds/orbita && echo "posprzątane"
+      - name: Strona (GitHub Pages)
+        run: |
+          [ -f build/orbita-motyw.tar.gz ] || exit 0
+          cp build/orbita-motyw.tar.gz instaluj.sh strona/
+          sed -i "s/{{DATA}}/$(date +%Y-%m-%d)/" strona/index.html
+          cd strona && touch .nojekyll
+          git init -q -b gh-pages && git config user.name "Orbita CI" && git config user.email "ci@webdroonix.invalid"
+          git add -A && git commit -qm "Motyw Orbita $(date +%Y-%m-%d)"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:gh-pages

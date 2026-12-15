@@ -1,0 +1,8 @@
+/* Orbita – ekran logowania (GDM). Doklejane do motywu GNOME przez orbita-gdm. */
+#lockDialogGroup {
+  background: #05060f url("file:///usr/share/backgrounds/orbita/orbita-logowanie.jpg");
+  background-size: cover;
+  background-position: center;
+}
+.login-dialog-prompt-entry, .login-dialog .login-dialog-prompt-entry { border-radius: 14px; }
+.login-dialog .user-widget .user-icon { border: 2px solid rgba(139, 92, 246, 0.8); }
