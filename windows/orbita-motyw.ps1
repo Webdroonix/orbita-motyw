@@ -62,7 +62,7 @@ function Zapisz($p, $n, $t, $v) {
   if ($n -eq '') { Set-Item -Path $p -Value $v; return }
   New-ItemProperty -Path $p -Name $n -PropertyType $t -Value $v -Force | Out-Null
 }
-function Dword([uint32]$u) { return [BitConverter]::ToInt32([BitConverter]::GetBytes($u), 0) }
+function Dword([long]$u) { return [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]($u -band 0xFFFFFFFFL)), 0) }   # 0xFFxxxxxx w PS 5.1 to już ujemny Int32
 
 function ZrobKopie {
   if (Test-Path $Kopia) { return }   # kopia tylko przed PIERWSZĄ instalacją – ponowna instalacja jej nie nadpisze
