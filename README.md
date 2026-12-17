@@ -1,4 +1,4 @@
-# Orbita – motyw GNOME
+# Orbita – motyw GNOME (i Windows)
 
 Wygląd aplikacji [Orbita](https://webdroonix.github.io/orbita-wydania/) na całym pulpicie GNOME i ekranie logowania.
 
@@ -21,5 +21,17 @@ Odinstalowanie (wszystko wraca jak było): `~/.local/bin/orbita-motyw usun`
 
 Każda zmiana jest testowana na czystym Archu z GNOME, GDM, jądrem i GRUB-em: instalacja, animacja w prawdziwym initramfs,
 menu GRUB uruchomione w QEMU, aktualizacja GNOME, przywracanie i odinstalowanie (pliki systemowe wracają bajt w bajt).
+
+## Windows 10 / 11
+
+```powershell
+irm https://webdroonix.github.io/orbita-motyw/windows.ps1 | iex
+```
+
+Bez uprawnień administratora, tylko dla bieżącego użytkownika: tapeta i ekran blokady (świąteczne od 1 grudnia do 6 stycznia, zadanie w Harmonogramie),
+ciemny tryb, fioletowy akcent (pasek zadań, Start, paski okien), kursor Bibata, kolory Windows Terminal (fragment – `settings.json` nietknięty),
+motyw „Orbita” w Ustawieniach. Przed zmianą zapisuje stare ustawienia; odinstalowanie przywraca je co do wartości:
+`powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun`.
+Każda zmiana jest testowana na czystym Windowsie w GitHub Actions (instalacja, ponowna instalacja, odinstalowanie).
 
 © 2026 Webdroonix · czcionki Sora i Inter: SIL Open Font License

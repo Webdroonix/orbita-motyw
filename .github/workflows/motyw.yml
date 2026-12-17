@@ -12,7 +12,17 @@ permissions:
   contents: write
 
 jobs:
+  windows:
+    # motyw Windows 10/11: instalacja, ponowna instalacja i odinstalowanie na czystym Windowsie (rejestr wraca bajt w bajt)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test motywu Windows
+        shell: powershell
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File windows\test.ps1
+
   motyw:
+    needs: windows
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
@@ -42,6 +52,14 @@ jobs:
           chmod +x build/orbita-motyw/motyw/*.sh build/orbita-motyw/motyw/orbita-gdm build/orbita-motyw/motyw/orbita-motyw build/orbita-motyw/motyw/orbita-start
           ls -la build/orbita-motyw/start/*
           tar -C build -czf build/orbita-motyw.tar.gz orbita-motyw
+          # paczka Windows: skrypt + tapety (zwykła i świąteczna)
+          python - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('build/orbita-windows.zip', 'w', zipfile.ZIP_DEFLATED) as z:
+              z.write('windows/orbita-motyw.ps1', 'orbita-windows/orbita-motyw.ps1')
+              for n in ('orbita.jpg', 'orbita-swieta.jpg'):
+                  z.write(f'build/orbita-motyw/tapety/{n}', f'orbita-windows/{n}')
+          PY
           ls -la build/orbita-motyw/tapety build/orbita-motyw.tar.gz
       - name: Test instalacji (czysty Arch + GNOME + GDM)
         run: |
@@ -178,7 +196,7 @@ jobs:
       - name: Strona (GitHub Pages)
         run: |
           [ -f build/orbita-motyw.tar.gz ] || exit 0
-          cp build/orbita-motyw.tar.gz instaluj.sh strona/
+          cp build/orbita-motyw.tar.gz instaluj.sh build/orbita-windows.zip windows/windows.ps1 strona/
           sed -i "s/{{DATA}}/$(date +%Y-%m-%d)/" strona/index.html
           cd strona && touch .nojekyll
           git init -q -b gh-pages && git config user.name "Orbita CI" && git config user.email "ci@webdroonix.invalid"

@@ -1,0 +1,43 @@
+﻿# Test motywu Orbita na czystym Windows (GitHub Actions): instalacja, druga instalacja, odinstalowanie = bajt w bajt.
+$ErrorActionPreference = 'Stop'
+$k = @('HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize','HKCU\Software\Microsoft\Windows\DWM',
+       'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent','HKCU\Control Panel\Cursors')
+function Zrzut { $o = @(); foreach ($x in $k) { $o += (reg query $x 2>$null | Where-Object { $_ -match 'REG_' } | ForEach-Object { $_.Trim() } | Sort-Object) }
+  $o += (reg query 'HKCU\Control Panel\Desktop' /v WallpaperStyle 2>$null | Select-String REG_).ToString().Trim()
+  $o += (reg query 'HKCU\Control Panel\Desktop' /v AutoColorization 2>$null | Select-String REG_ | ForEach-Object { $_.ToString().Trim() })
+  return ($o -join "`n") }
+# tapety testowe
+Add-Type -AssemblyName System.Drawing
+$d = Join-Path $env:TEMP 'pakiet\orbita-windows'; New-Item -ItemType Directory -Force -Path $d | Out-Null
+foreach ($n in 'orbita', 'orbita-swieta') { $b = New-Object Drawing.Bitmap 64, 36; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(7, 8, 26)); $b.Save("$d\$n.jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $b.Dispose() }
+Copy-Item "$PSScriptRoot\orbita-motyw.ps1" $d
+$przed = Zrzut
+Write-Host "--- przed:`n$przed"
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\orbita-motyw.ps1" zainstaluj
+if ($LASTEXITCODE) { throw "instalacja: kod $LASTEXITCODE" }
+$P = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+if ((Get-ItemProperty $P).AppsUseLightTheme -ne 0) { throw 'brak ciemnego trybu' }
+if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM').AccentColor -ne [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32]0xFFED3A7C), 0)) { throw 'zły akcent' }
+$pal = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent').AccentPalette
+if ($pal.Count -ne 32 -or $pal[8] -ne 0x8B) { throw 'zła paleta' }
+$arrow = (Get-ItemProperty 'HKCU:\Control Panel\Cursors').Arrow
+if ($arrow -notlike '*Orbita*Pointer.cur' -or -not (Test-Path $arrow)) { throw "kursor: $arrow" }
+if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbita\orbita.json")) { throw 'brak fragmentu terminala' }
+Get-Content "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbita\orbita.json" -Raw | ConvertFrom-Json | Out-Null
+if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows\Themes\Orbita.theme")) { throw 'brak pliku motywu' }
+if (-not (Get-ScheduledTask -TaskName 'Orbita – tapeta' -ErrorAction SilentlyContinue)) { throw 'brak zadania' }
+$wp = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper; Write-Host "tapeta: $wp"
+if ($wp -notlike '*Orbita*orbita*.jpg') { throw 'tapeta nie ustawiona' }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" stan
+Write-Host '--- druga instalacja (kopia nie może się nadpisać)'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\orbita-motyw.ps1" zainstaluj
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" tapeta
+if ($LASTEXITCODE) { throw "tapeta: kod $LASTEXITCODE" }
+Write-Host '--- odinstalowanie'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun
+$po = Zrzut
+if ($po -ne $przed) { Write-Host "--- po:`n$po"; Compare-Object ($przed -split "`n") ($po -split "`n") | Format-Table -AutoSize | Out-String | Write-Host; throw 'rejestr nie wrócił do stanu sprzed instalacji' }
+if (Test-Path "$env:LOCALAPPDATA\Orbita\motyw") { throw 'zostały pliki' }
+if (Get-ScheduledTask -TaskName 'Orbita – tapeta' -ErrorAction SilentlyContinue) { throw 'zostało zadanie' }
+if (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbita") { throw 'został fragment terminala' }
+Write-Host 'OK: instalacja, ponowna instalacja i odinstalowanie (rejestr jak przed)' -ForegroundColor Green

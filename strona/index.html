@@ -30,8 +30,8 @@ code.k{background:rgba(255,255,255,.08);padding:2px 7px;border-radius:7px}
 </head>
 <body>
 <section class="hero">
-  <h1>Orbita dla GNOME</h1>
-  <p class="sub">Nocne niebo, planety i fiolet – ten sam wygląd co aplikacja Orbita, od włączenia komputera, przez ekran logowania, po cały pulpit. Arch, Manjaro, EndeavourOS, Fedora, Ubuntu, Debian.</p>
+  <h1>Orbita dla GNOME i Windowsa</h1>
+  <p class="sub">Nocne niebo, planety i fiolet – ten sam wygląd co aplikacja Orbita, od włączenia komputera, przez ekran logowania, po cały pulpit. Arch, Manjaro, EndeavourOS, Fedora, Ubuntu, Debian – a teraz też <a href="#windows" style="color:inherit">Windows 10 i 11</a>.</p>
   <div class="cmd"><code id="cmd">curl -fsSL https://webdroonix.github.io/orbita-motyw/instaluj.sh | bash</code><button onclick="navigator.clipboard.writeText(document.getElementById('cmd').textContent);this.textContent='Skopiowano'">Kopiuj</button></div>
 </section>
 <section class="wrap">
@@ -45,6 +45,16 @@ code.k{background:rgba(255,255,255,.08);padding:2px 7px;border-radius:7px}
     <li><b>Ikony</b> Papirus z fioletowymi folderami, <b>kursor</b> Bibata, <b>czcionka</b> Inter, <b>kolory terminala</b> (Ptyxis).</li>
   </ul>
   <p class="sub">Po instalacji wyloguj się i zaloguj. Wszystko cofniesz jedną komendą: <code class="k">~/.local/bin/orbita-motyw usun</code></p>
+  <h2 id="windows">Windows 10 i 11</h2>
+  <p class="sub">Wklej w PowerShellu (bez uprawnień administratora):</p>
+  <div class="cmd"><code id="cmdw">irm https://webdroonix.github.io/orbita-motyw/windows.ps1 | iex</code><button onclick="navigator.clipboard.writeText(document.getElementById('cmdw').textContent);this.textContent='Skopiowano'">Kopiuj</button></div>
+  <ul>
+    <li><b>Tapeta i ekran blokady</b> Orbity – od 1 grudnia do 6 stycznia same zmieniają się na świąteczne.</li>
+    <li><b>Ciemny tryb</b>, <b>fioletowy akcent</b> na pasku zadań, w menu Start i na paskach okien, przezroczystość.</li>
+    <li><b>Kursor</b> Bibata i <b>kolory Windows Terminal</b> (PowerShell, cmd).</li>
+    <li>Motyw „Orbita” pojawia się w <i>Ustawienia → Personalizacja → Motywy</i>.</li>
+  </ul>
+  <p class="sub">Odinstalowanie (wszystko wraca jak było): <code class="k">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun</code></p>
   <h2>Podgląd</h2>
   <div class="grid">
     <figure><img src="podglad/podglad-orbita.jpg" alt="Tapeta Orbita" loading="lazy"><figcaption>Tapeta</figcaption></figure>
