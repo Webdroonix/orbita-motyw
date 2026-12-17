@@ -70,7 +70,8 @@ switch ($Polecenie) {
 
   'proba' {
     $dir = Pobierz
-    $kod = Setup $dir @('dry-run', 'allow-secure-boot', 'allow-bitlocker', 'install', 'enable-bcdedit')
+    # na sucho nie ma prawdziwej partycji EFI z plikami Windowsa – tylko tu pomijamy to sprawdzenie
+    $kod = Setup $dir @('dry-run', 'allow-secure-boot', 'allow-bitlocker', 'allow-bad-loader', 'install', 'enable-bcdedit')
     if ($kod -ne 0) { stop "setup.exe dry-run: kod $kod" }
     ok 'próba na sucho udana – nic nie zostało zmienione'
   }
