@@ -64,22 +64,22 @@ $zyczenia = if (($teraz.Month -eq 12 -and $teraz.Day -eq 31) -or ($teraz.Month -
   </Grid>
 </Window>
 "@
-$w = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-$el = @{}; foreach ($n in 'Root','Gwiazdy','Snieg','Scena','Ksiezyc','Planeta','OrbitaPrzod','Witaj','Data','Zyczenia') { $el[$n] = $w.FindName($n) }
+$okno = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
+$el = @{}; foreach ($n in 'Root','Gwiazdy','Snieg','Scena','Ksiezyc','Planeta','OrbitaPrzod','Witaj','Data','Zyczenia') { $el[$n] = $okno.FindName($n) }
 $el.Witaj.Text = "$pow, $imie"
 $el.Data.Text = $data.Substring(0, 1).ToUpper() + $data.Substring(1)
 $el.Zyczenia.Text = $zyczenia
 if (-not $zyczenia) { $el.Zyczenia.Visibility = 'Collapsed' }
 
-if ($Zrzut) { $W = 1600; $H = 900 } else {
-  $W = [System.Windows.SystemParameters]::PrimaryScreenWidth; $H = [System.Windows.SystemParameters]::PrimaryScreenHeight
-  $w.Width = $W; $w.Height = $H; $w.Left = 0; $w.Top = 0; $w.WindowStartupLocation = 'Manual'
+if ($Zrzut) { $SZER = 1600; $WYS = 900 } else {
+  $SZER = [System.Windows.SystemParameters]::PrimaryScreenWidth; $WYS = [System.Windows.SystemParameters]::PrimaryScreenHeight
+  $okno.Width = $SZER; $okno.Height = $WYS; $okno.Left = 0; $okno.Top = 0; $okno.WindowStartupLocation = 'Manual'
 }
 $rnd = New-Object Random 2026
 for ($i = 0; $i -lt 160; $i++) {
   $s = New-Object System.Windows.Shapes.Ellipse; $r = 0.6 + $rnd.NextDouble() * 1.8
   $s.Width = $r; $s.Height = $r; $s.Fill = [System.Windows.Media.Brushes]::White; $s.Opacity = 0.25 + $rnd.NextDouble() * 0.6
-  [System.Windows.Controls.Canvas]::SetLeft($s, $rnd.NextDouble() * $W); [System.Windows.Controls.Canvas]::SetTop($s, $rnd.NextDouble() * $H)
+  [System.Windows.Controls.Canvas]::SetLeft($s, $rnd.NextDouble() * $SZER); [System.Windows.Controls.Canvas]::SetTop($s, $rnd.NextDouble() * $WYS)
   [void]$el.Gwiazdy.Children.Add($s)
 }
 $platki = @()
@@ -87,7 +87,7 @@ if ($swieta) {
   for ($i = 0; $i -lt 90; $i++) {
     $s = New-Object System.Windows.Shapes.Ellipse; $r = 2 + $rnd.NextDouble() * 5
     $s.Width = $r; $s.Height = $r; $s.Fill = [System.Windows.Media.Brushes]::White; $s.Opacity = 0.5 + $rnd.NextDouble() * 0.5
-    $p = [pscustomobject]@{ e = $s; x = $rnd.NextDouble() * $W; y = $rnd.NextDouble() * $H; v = 0.6 + $rnd.NextDouble() * 1.6; f = $rnd.NextDouble() * 6.28 }
+    $p = [pscustomobject]@{ e = $s; x = $rnd.NextDouble() * $SZER; y = $rnd.NextDouble() * $WYS; v = 0.6 + $rnd.NextDouble() * 1.6; f = $rnd.NextDouble() * 6.28 }
     [void]$el.Snieg.Children.Add($s); $platki += $p
   }
 }
@@ -103,17 +103,17 @@ function Ustaw([double]$t) {
 function Snieg([int]$krok) {
   foreach ($p in $platki) {
     $p.y += $p.v * $krok; $p.f += 0.02 * $krok
-    if ($p.y -gt $H + 10) { $p.y = -10; $p.x = $rnd.NextDouble() * $W }
+    if ($p.y -gt $WYS + 10) { $p.y = -10; $p.x = $rnd.NextDouble() * $SZER }
     [System.Windows.Controls.Canvas]::SetLeft($p.e, $p.x + [Math]::Sin($p.f) * 12); [System.Windows.Controls.Canvas]::SetTop($p.e, $p.y)
   }
 }
 
 if ($Zrzut) {
   Ustaw 0.9; Snieg 0
-  $el.Root.Width = $W; $el.Root.Height = $H
-  $w.Content = $null
-  $el.Root.Measure((New-Object System.Windows.Size $W, $H)); $el.Root.Arrange((New-Object System.Windows.Rect 0, 0, $W, $H)); $el.Root.UpdateLayout()
-  $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $W, $H, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
+  $el.Root.Width = $SZER; $el.Root.Height = $WYS
+  $okno.Content = $null
+  $el.Root.Measure((New-Object System.Windows.Size $SZER, $WYS)); $el.Root.Arrange((New-Object System.Windows.Rect 0, 0, $SZER, $WYS)); $el.Root.UpdateLayout()
+  $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap $SZER, $WYS, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32)
   $bmp.Render($el.Root)
   $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
   $f = [IO.File]::Create($Zrzut); $enc.Save($f); $f.Close()
@@ -129,14 +129,14 @@ $zegar.Interval = [TimeSpan]::FromMilliseconds(16)
 $zegar.Add_Tick({
   $s = ([DateTime]::Now - $start).TotalSeconds
   Ustaw ($t0 + $s * 1.7); Snieg 1
-  if ($s -lt 0.6) { $w.Opacity = $s / 0.6 } elseif ($s -gt 3.6) { $w.Opacity = [Math]::Max(0, 1 - ($s - 3.6) / 0.7) } else { $w.Opacity = 1 }
-  if ($s -gt 4.3) { $zegar.Stop(); $w.Close() }
+  if ($s -lt 0.6) { $okno.Opacity = $s / 0.6 } elseif ($s -gt 3.6) { $okno.Opacity = [Math]::Max(0, 1 - ($s - 3.6) / 0.7) } else { $okno.Opacity = 1 }
+  if ($s -gt 4.3) { $zegar.Stop(); $okno.Close() }
 })
 $zamknij = { if (([DateTime]::Now - $start).TotalSeconds -lt 3.6) { $script:start = [DateTime]::Now.AddSeconds(-3.6) } }
-$w.Add_MouseDown($zamknij); $w.Add_KeyDown($zamknij)
-$w.Add_ContentRendered({
+$okno.Add_MouseDown($zamknij); $okno.Add_KeyDown($zamknij)
+$okno.Add_ContentRendered({
   $zegar.Start()
   $wav = Join-Path $Tu 'orbita-start.wav'
   if (-not $BezDzwieku -and (Test-Path $wav)) { try { (New-Object System.Media.SoundPlayer $wav).Play() } catch { } }
 })
-[void]$w.ShowDialog()
+[void]$okno.ShowDialog()
