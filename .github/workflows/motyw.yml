@@ -20,6 +20,8 @@ jobs:
       - name: Test motywu Windows
         shell: powershell
         run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File windows\test.ps1
+      - uses: actions/upload-artifact@v4
+        with: { name: podglad-windows, path: podglad/ }
 
   motyw:
     needs: windows
@@ -52,11 +54,14 @@ jobs:
           chmod +x build/orbita-motyw/motyw/*.sh build/orbita-motyw/motyw/orbita-gdm build/orbita-motyw/motyw/orbita-motyw build/orbita-motyw/motyw/orbita-start
           ls -la build/orbita-motyw/start/*
           tar -C build -czf build/orbita-motyw.tar.gz orbita-motyw
-          # paczka Windows: skrypt + tapety (zwykła i świąteczna)
+          # paczka Windows: skrypty, dźwięk powitania i tapety (zwykła i świąteczna)
+          python windows/dzwiek.py build/orbita-start.wav
           python - <<'PY'
           import zipfile
           with zipfile.ZipFile('build/orbita-windows.zip', 'w', zipfile.ZIP_DEFLATED) as z:
               z.write('windows/orbita-motyw.ps1', 'orbita-windows/orbita-motyw.ps1')
+              z.write('windows/powitanie.ps1', 'orbita-windows/powitanie.ps1')
+              z.write('build/orbita-start.wav', 'orbita-windows/orbita-start.wav')
               for n in ('orbita.jpg', 'orbita-swieta.jpg'):
                   z.write(f'build/orbita-motyw/tapety/{n}', f'orbita-windows/{n}')
           PY

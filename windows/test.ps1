@@ -22,7 +22,13 @@ function Zrzut {
 Add-Type -AssemblyName System.Drawing
 $d = Join-Path $env:TEMP 'pakiet\orbita-windows'; New-Item -ItemType Directory -Force -Path $d | Out-Null
 foreach ($n in 'orbita', 'orbita-swieta') { $b = New-Object Drawing.Bitmap 64, 36; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(7, 8, 26)); $b.Save("$d\$n.jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $b.Dispose() }
-Copy-Item "$PSScriptRoot\orbita-motyw.ps1" $d
+Copy-Item "$PSScriptRoot\orbita-motyw.ps1", "$PSScriptRoot\powitanie.ps1" $d
+& python "$PSScriptRoot\dzwiek.py" "$d\orbita-start.wav"
+New-Item -ItemType Directory -Force -Path podglad | Out-Null
+& powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "$d\powitanie.ps1" -Zrzut (Join-Path (Resolve-Path podglad) 'windows-powitanie.png')
+if ($LASTEXITCODE) { throw "powitanie: kod $LASTEXITCODE" }
+& powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "$d\powitanie.ps1" -Zrzut (Join-Path (Resolve-Path podglad) 'windows-powitanie-swieta.png') -Swieta
+if (-not (Test-Path podglad\windows-powitanie-swieta.png)) { throw 'brak zrzutu powitania' }
 $przed = Zrzut
 Write-Host "--- przed:`n$przed"
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\orbita-motyw.ps1" zainstaluj
@@ -39,6 +45,7 @@ if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbi
 Get-Content "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbita\orbita.json" -Raw | ConvertFrom-Json | Out-Null
 if (-not (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows\Themes\Orbita.theme")) { throw 'brak pliku motywu' }
 if (-not (Get-ScheduledTask -TaskName 'Orbita – tapeta' -ErrorAction SilentlyContinue)) { throw 'brak zadania' }
+if (-not (Get-ScheduledTask -TaskName 'Orbita – powitanie' -ErrorAction SilentlyContinue)) { throw 'brak powitania' }
 $wp = (Get-ItemProperty 'HKCU:\Control Panel\Desktop').WallPaper; Write-Host "tapeta: $wp"
 if ($wp -notlike '*Orbita*orbita*.jpg') { throw 'tapeta nie ustawiona' }
 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" stan
@@ -52,5 +59,6 @@ $po = Zrzut
 if ($po -ne $przed) { Write-Host "--- po:`n$po"; Compare-Object ($przed -split "`n") ($po -split "`n") | Format-Table -AutoSize | Out-String | Write-Host; throw 'rejestr nie wrócił do stanu sprzed instalacji' }
 if (Test-Path "$env:LOCALAPPDATA\Orbita\motyw") { throw 'zostały pliki' }
 if (Get-ScheduledTask -TaskName 'Orbita – tapeta' -ErrorAction SilentlyContinue) { throw 'zostało zadanie' }
+if (Get-ScheduledTask -TaskName 'Orbita – powitanie' -ErrorAction SilentlyContinue) { throw 'zostało powitanie' }
 if (Test-Path "$env:LOCALAPPDATA\Microsoft\Windows Terminal\Fragments\Orbita") { throw 'został fragment terminala' }
 Write-Host 'OK: instalacja, ponowna instalacja i odinstalowanie (rejestr jak przed)' -ForegroundColor Green

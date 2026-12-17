@@ -1,8 +1,8 @@
 ﻿# Orbita – motyw Windows 10/11. © 2026 Webdroonix
-#   orbita-motyw.ps1 zainstaluj | usun | tapeta | stan
+#   orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz]
 # Wszystko tylko dla bieżącego użytkownika (bez uprawnień administratora).
 # Przed pierwszą zmianą zapisuje stare ustawienia w kopia.json, a „usun” przywraca je co do wartości.
-param([Parameter(Position = 0)][string]$Polecenie = 'zainstaluj', [switch]$BezKursora, [switch]$BezEkranuBlokady)
+param([Parameter(Position = 0)][string]$Polecenie = 'zainstaluj', [Parameter(Position = 1)][string]$Opcja = '', [switch]$BezKursora, [switch]$BezEkranuBlokady, [switch]$BezPowitania)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
 
@@ -10,6 +10,7 @@ $Dom   = Join-Path $env:LOCALAPPDATA 'Orbita\motyw'
 $Kopia = Join-Path $Dom 'kopia.json'
 $Tu    = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Zadanie = 'Orbita – tapeta'
+$ZadaniePow = 'Orbita – powitanie'
 $BibataUrl = 'https://github.com/ful1e5/Bibata_Cursor/releases/download/v2.0.7/Bibata-Modern-Classic-Windows.zip'
 $Fragment = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows Terminal\Fragments\Orbita'
 $Motyw = Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Themes\Orbita.theme'
@@ -244,12 +245,29 @@ function ZadanieTapety {
   Register-ScheduledTask -TaskName $Zadanie -Action $a -Trigger $t -Settings $s -Principal $p -Description 'Motyw Orbita: od 1 grudnia do 6 stycznia świąteczna tapeta.' -Force | Out-Null
 }
 
+# ---------- powitanie po zalogowaniu (planeta, księżyc, „Dzień dobry”, dźwięk) ----------
+function ZadaniePowitania {
+  $skrypt = Join-Path $Dom 'powitanie.ps1'
+  $a = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File `"$skrypt`""
+  $t = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+  $s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 2)
+  $p = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
+  Register-ScheduledTask -TaskName $ZadaniePow -Action $a -Trigger $t -Settings $s -Principal $p -Description 'Motyw Orbita: animacja powitania po zalogowaniu.' -Force | Out-Null
+}
+function Powitanie([string]$co) {
+  switch ($co) {
+    'wylacz' { Unregister-ScheduledTask -TaskName $ZadaniePow -Confirm:$false -ErrorAction SilentlyContinue; ok 'powitanie wyłączone' }
+    'wlacz'  { ZadaniePowitania; ok 'powitanie włączone' }
+    default  { & powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dom 'powitanie.ps1') }
+  }
+}
+
 function Zainstaluj {
   Write-Host ''
   Write-Host '  🪐 Orbita – motyw Windows' -ForegroundColor Magenta
   Write-Host ''
   ZrobKopie
-  foreach ($f in 'orbita.jpg', 'orbita-swieta.jpg', 'orbita-motyw.ps1') {
+  foreach ($f in 'orbita.jpg', 'orbita-swieta.jpg', 'orbita-motyw.ps1', 'powitanie.ps1', 'orbita-start.wav') {
     $z = Join-Path $Tu $f; $d = Join-Path $Dom $f
     if ((Test-Path $z) -and ((Resolve-Path $z).Path -ne $d)) { Copy-Item $z $d -Force }
   }
@@ -261,6 +279,9 @@ function Zainstaluj {
   Terminal; ok 'kolory Windows Terminal'
   PlikMotywu; ok 'motyw „Orbita” w Ustawieniach → Personalizacja → Motywy'
   try { ZadanieTapety; ok 'świąteczna tapeta włącza się sama (1.12–6.01)' } catch { uwaga 'nie udało się dodać zadania świątecznej tapety' }
+  if (-not $BezPowitania -and (Test-Path (Join-Path $Dom 'powitanie.ps1'))) {
+    try { ZadaniePowitania; ok 'powitanie Orbity po włączeniu komputera (wyłączysz: orbita-motyw.ps1 powitanie wylacz)' } catch { uwaga 'nie udało się dodać powitania' }
+  }
   Odswiez
   Write-Host ''
   Write-Host '  Gotowe! Odinstalowanie (wszystko wraca jak było):' -ForegroundColor Cyan
@@ -271,6 +292,7 @@ function Zainstaluj {
 function Usun {
   Write-Host '  Usuwam motyw Orbita…' -ForegroundColor Magenta
   Unregister-ScheduledTask -TaskName $Zadanie -Confirm:$false -ErrorAction SilentlyContinue
+  Unregister-ScheduledTask -TaskName $ZadaniePow -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item $Fragment -Recurse -Force -ErrorAction SilentlyContinue
   Remove-Item $Motyw -Force -ErrorAction SilentlyContinue
   if (Test-Path $Kopia) {
@@ -303,6 +325,7 @@ function Stan {
   Write-Host "ciemny tryb: $(-not [bool](Czytaj $P_Pers 'AppsUseLightTheme').v)"
   Write-Host "kursor: $((Czytaj $P_Cur '').v)"
   Write-Host "zadanie: $([bool](Get-ScheduledTask -TaskName $Zadanie -ErrorAction SilentlyContinue))"
+  Write-Host "powitanie: $([bool](Get-ScheduledTask -TaskName $ZadaniePow -ErrorAction SilentlyContinue))"
 }
 
 switch ($Polecenie) {
@@ -310,5 +333,6 @@ switch ($Polecenie) {
   'usun'       { Usun }
   'tapeta'     { [void](Tapeta) }
   'stan'       { Stan }
-  default      { Write-Host 'użycie: orbita-motyw.ps1 zainstaluj | usun | tapeta | stan' }
+  'powitanie'  { Powitanie $Opcja }
+  default      { Write-Host 'użycie: orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz]' }
 }
