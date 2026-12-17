@@ -22,7 +22,13 @@ function Zrzut {
 Add-Type -AssemblyName System.Drawing
 $d = Join-Path $env:TEMP 'pakiet\orbita-windows'; New-Item -ItemType Directory -Force -Path $d | Out-Null
 foreach ($n in 'orbita', 'orbita-swieta') { $b = New-Object Drawing.Bitmap 64, 36; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::FromArgb(7, 8, 26)); $b.Save("$d\$n.jpg", [Drawing.Imaging.ImageFormat]::Jpeg); $g.Dispose(); $b.Dispose() }
-Copy-Item "$PSScriptRoot\orbita-motyw.ps1", "$PSScriptRoot\powitanie.ps1" $d
+Copy-Item "$PSScriptRoot\orbita-motyw.ps1", "$PSScriptRoot\powitanie.ps1", "$PSScriptRoot\rozruch.ps1" $d
+$bm = New-Object Drawing.Bitmap 200, 180, ([Drawing.Imaging.PixelFormat]::Format24bppRgb); $bm.Save("$d\orbita-rozruch.bmp", [Drawing.Imaging.ImageFormat]::Bmp); $bm.Dispose()
+Write-Host '--- logo przy uruchamianiu: próba na sucho (HackBGRT dry-run)'
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\rozruch.ps1" proba -BezPytania
+if ($LASTEXITCODE) { throw "rozruch proba: kod $LASTEXITCODE" }
+if (-not (Test-Path "$env:LOCALAPPDATA\Orbita\motyw\rozruch\HackBGRT-2.6.0\setup.exe")) { throw 'brak HackBGRT' }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$d\rozruch.ps1" stan
 & python "$PSScriptRoot\dzwiek.py" "$d\orbita-start.wav"
 New-Item -ItemType Directory -Force -Path podglad | Out-Null
 & powershell.exe -STA -NoProfile -ExecutionPolicy Bypass -File "$d\powitanie.ps1" -Zrzut (Join-Path (Resolve-Path podglad) 'windows-powitanie.png')

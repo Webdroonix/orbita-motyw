@@ -32,6 +32,7 @@ Bez uprawnień administratora, tylko dla bieżącego użytkownika: tapeta i ekra
 ciemny tryb, fioletowy akcent (pasek zadań, Start, paski okien), kursor Bibata, kolory Windows Terminal (fragment – `settings.json` nietknięty),
 motyw „Orbita” w Ustawieniach, powitanie przy włączaniu (planeta z księżycem, „Dzień dobry”, dźwięk; `orbita-motyw.ps1 powitanie wylacz`). Przed zmianą zapisuje stare ustawienia; odinstalowanie przywraca je co do wartości:
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun`.
+Opcjonalnie logo Orbity przy uruchamianiu komputera (zamiast logo producenta, przez [HackBGRT](https://github.com/Metabolix/HackBGRT) 2.6.0 sprawdzany SHA-256): `orbita-motyw.ps1 rozruch wlacz` / `rozruch wylacz` – odmawia przy BitLockerze, przy Secure Boot wymaga jednorazowego potwierdzenia w MOK Managerze.
 Każda zmiana jest testowana na czystym Windowsie w GitHub Actions (instalacja, ponowna instalacja, odinstalowanie).
 
 © 2026 Webdroonix · czcionki Sora i Inter: SIL Open Font License

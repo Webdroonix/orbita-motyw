@@ -1,5 +1,5 @@
 ﻿# Orbita – motyw Windows 10/11. © 2026 Webdroonix
-#   orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz]
+#   orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz] | rozruch [wlacz|wylacz|stan]
 # Wszystko tylko dla bieżącego użytkownika (bez uprawnień administratora).
 # Przed pierwszą zmianą zapisuje stare ustawienia w kopia.json, a „usun” przywraca je co do wartości.
 param([Parameter(Position = 0)][string]$Polecenie = 'zainstaluj', [Parameter(Position = 1)][string]$Opcja = '', [switch]$BezKursora, [switch]$BezEkranuBlokady, [switch]$BezPowitania)
@@ -267,7 +267,7 @@ function Zainstaluj {
   Write-Host '  🪐 Orbita – motyw Windows' -ForegroundColor Magenta
   Write-Host ''
   ZrobKopie
-  foreach ($f in 'orbita.jpg', 'orbita-swieta.jpg', 'orbita-motyw.ps1', 'powitanie.ps1', 'orbita-start.wav') {
+  foreach ($f in 'orbita.jpg', 'orbita-swieta.jpg', 'orbita-motyw.ps1', 'powitanie.ps1', 'orbita-start.wav', 'rozruch.ps1', 'orbita-rozruch.bmp') {
     $z = Join-Path $Tu $f; $d = Join-Path $Dom $f
     if ((Test-Path $z) -and ((Resolve-Path $z).Path -ne $d)) { Copy-Item $z $d -Force }
   }
@@ -284,6 +284,9 @@ function Zainstaluj {
   }
   Odswiez
   Write-Host ''
+  Write-Host '  Logo Orbity także przy uruchamianiu komputera (zamiast logo producenta):' -ForegroundColor Cyan
+  Write-Host "  powershell -ExecutionPolicy Bypass -File `"$(Join-Path $Dom 'orbita-motyw.ps1')`" rozruch wlacz"
+  Write-Host ''
   Write-Host '  Gotowe! Odinstalowanie (wszystko wraca jak było):' -ForegroundColor Cyan
   Write-Host "  powershell -ExecutionPolicy Bypass -File `"$(Join-Path $Dom 'orbita-motyw.ps1')`" usun"
   Write-Host ''
@@ -291,6 +294,10 @@ function Zainstaluj {
 
 function Usun {
   Write-Host '  Usuwam motyw Orbita…' -ForegroundColor Magenta
+  if (Test-Path (Join-Path $Dom 'rozruch\zainstalowane')) {
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dom 'rozruch.ps1') wylacz
+    if (Test-Path (Join-Path $Dom 'rozruch\zainstalowane')) { uwaga 'logo przy uruchamianiu nadal włączone – zostawiam pliki; uruchom „rozruch wylacz”'; return }
+  }
   Unregister-ScheduledTask -TaskName $Zadanie -Confirm:$false -ErrorAction SilentlyContinue
   Unregister-ScheduledTask -TaskName $ZadaniePow -Confirm:$false -ErrorAction SilentlyContinue
   Remove-Item $Fragment -Recurse -Force -ErrorAction SilentlyContinue
@@ -334,5 +341,6 @@ switch ($Polecenie) {
   'tapeta'     { [void](Tapeta) }
   'stan'       { Stan }
   'powitanie'  { Powitanie $Opcja }
-  default      { Write-Host 'użycie: orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz]' }
+  'rozruch'    { & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Dom 'rozruch.ps1') $(if ($Opcja) { $Opcja } else { 'stan' }) }
+  default      { Write-Host 'użycie: orbita-motyw.ps1 zainstaluj | usun | tapeta | stan | powitanie [pokaz|wlacz|wylacz] | rozruch [wlacz|wylacz|stan]' }
 }

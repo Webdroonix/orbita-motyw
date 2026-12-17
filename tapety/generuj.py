@@ -275,6 +275,29 @@ def logo():
     return im
 
 
+def windows_boot():
+    """Logo na ekran startu Windowsa (BGRT przez HackBGRT): planeta + „Orbita” na czarnym, 24-bit BMP."""
+    W2, H2 = 460, 400
+    im = Image.new('RGBA', (W2, H2), (0, 0, 0, 255))
+    ic = planet_icon(280)
+    im.alpha_composite(ic, ((W2 - 280) // 2, 0))
+    font = ImageFont.truetype(os.path.join(HERE, 'Sora.ttf'), 72)
+    try:
+        font.set_variation_by_name('Bold')
+    except Exception:
+        pass
+    mask = Image.new('L', im.size, 0)
+    d = ImageDraw.Draw(mask)
+    tw = d.textlength('Orbita', font=font)
+    d.text(((W2 - tw) / 2, 292), 'Orbita', font=font, fill=255)
+    gp = np.zeros((H2, W2, 4), np.uint8)
+    xs = np.linspace(0, 1, W2)[None, :, None]
+    gp[..., :3] = (np.array([34, 211, 238]) * (1 - xs) + np.array([232, 121, 249]) * xs).astype(np.uint8)
+    gp[..., 3] = 255
+    im.paste(Image.fromarray(gp, 'RGBA'), (0, 0), mask)
+    return im.convert('RGB')
+
+
 # ------------------------------------------------------------ boot: Plymouth + GRUB
 def rounded(w, h, r, fill, border=None, bw=2):
     # drawn 4x bigger and scaled down, so the corners are smooth
@@ -350,6 +373,7 @@ if __name__ == '__main__':
     login.save(os.path.join(OUT, 'orbita-logowanie.jpg'), quality=92, optimize=True)
     lg = logo()
     lg.save(os.path.join(OUT, 'orbita-logo.png'))
+    windows_boot().save(os.path.join(OUT, 'orbita-rozruch.bmp'))
     for size in (256, 512):
         planet_icon(size).save(os.path.join(OUT, f'orbita-ikona-{size}.png'), optimize=True)
     if START:
