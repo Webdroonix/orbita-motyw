@@ -30,7 +30,7 @@ irm https://webdroonix.github.io/orbita-motyw/windows.ps1 | iex
 
 Bez uprawnień administratora, tylko dla bieżącego użytkownika: tapeta i ekran blokady (świąteczne od 1 grudnia do 6 stycznia, zadanie w Harmonogramie),
 ciemny tryb, fioletowy akcent (pasek zadań, Start, paski okien), kursor Bibata, kolory Windows Terminal (fragment – `settings.json` nietknięty),
-motyw „Orbita” w Ustawieniach. Przed zmianą zapisuje stare ustawienia; odinstalowanie przywraca je co do wartości:
+motyw „Orbita” w Ustawieniach, powitanie przy włączaniu (planeta z księżycem, „Dzień dobry”, dźwięk; `orbita-motyw.ps1 powitanie wylacz`). Przed zmianą zapisuje stare ustawienia; odinstalowanie przywraca je co do wartości:
 `powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun`.
 Każda zmiana jest testowana na czystym Windowsie w GitHub Actions (instalacja, ponowna instalacja, odinstalowanie).
 

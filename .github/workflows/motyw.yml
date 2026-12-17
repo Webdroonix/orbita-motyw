@@ -198,6 +198,8 @@ jobs:
           if grep -q 'Theme=orbita' /etc/plymouth/plymouthd.conf; then echo "Plymouth dalej Orbita!"; exit 1; fi
           if lsinitcpio /boot/initramfs-linux.img | grep -q 'themes/orbita/'; then echo "Orbita dalej w initramfs!"; exit 1; fi
           echo "initramfs bez Orbity"
+      - uses: actions/download-artifact@v4
+        with: { name: podglad-windows, path: strona/podglad }
       - name: Strona (GitHub Pages)
         run: |
           [ -f build/orbita-motyw.tar.gz ] || exit 0

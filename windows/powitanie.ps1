@@ -15,7 +15,7 @@ $h = $teraz.Hour
 $pow = if ($h -lt 5) { 'Dobranoc' } elseif ($h -lt 18) { 'Dzień dobry' } else { 'Dobry wieczór' }
 $pl = [Globalization.CultureInfo]::GetCultureInfo('pl-PL')
 $data = $teraz.ToString('dddd, d MMMM', $pl)
-$zyczenia = if (($teraz.Month -eq 12 -and $teraz.Day -eq 31) -or ($teraz.Month -eq 1 -and $teraz.Day -le 6)) { '🎆 Szczęśliwego Nowego Roku!' } elseif ($swieta) { '🎄 Wesołych Świąt!' } else { '' }
+$zyczenia = if (($teraz.Month -eq 12 -and $teraz.Day -eq 31) -or ($teraz.Month -eq 1 -and $teraz.Day -le 6)) { '✦  Szczęśliwego Nowego Roku!  ✦' } elseif ($swieta) { '✦  Wesołych Świąt!  ✦' } else { '' }
 
 [xml]$x = @"
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -34,19 +34,19 @@ $zyczenia = if (($teraz.Month -eq 12 -and $teraz.Day -eq 31) -or ($teraz.Month -
         <Ellipse Canvas.Left="60" Canvas.Top="0" Width="300" Height="300">
           <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#668B5CF6" Offset="0"/><GradientStop Color="#228B5CF6" Offset="0.55"/><GradientStop Color="#008B5CF6" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
         </Ellipse>
-        <Ellipse x:Name="OrbitaTyl" Canvas.Left="20" Canvas.Top="110" Width="380" Height="80" StrokeThickness="2.5" RenderTransformOrigin="0.5,0.5">
-          <Ellipse.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#CC22D3EE" Offset="0"/><GradientStop Color="#CCE879F9" Offset="1"/></LinearGradientBrush></Ellipse.Stroke>
-          <Ellipse.RenderTransform><RotateTransform Angle="-14"/></Ellipse.RenderTransform>
-        </Ellipse>
+        <Path x:Name="OrbitaTyl" StrokeThickness="2.5" Data="M 400,150 A 190,40 0 0 0 20,150" Opacity="0.75">
+          <Path.Stroke><LinearGradientBrush StartPoint="20,0" EndPoint="400,0" MappingMode="Absolute"><GradientStop Color="#FF22D3EE" Offset="0"/><GradientStop Color="#FFE879F9" Offset="1"/></LinearGradientBrush></Path.Stroke>
+          <Path.RenderTransform><RotateTransform Angle="-14" CenterX="210" CenterY="150"/></Path.RenderTransform>
+        </Path>
         <Ellipse x:Name="Planeta" Canvas.Left="140" Canvas.Top="80" Width="140" Height="140">
           <Ellipse.Fill><RadialGradientBrush GradientOrigin="0.32,0.28" Center="0.4,0.35" RadiusX="0.75" RadiusY="0.75">
             <GradientStop Color="#FFE9D5FF" Offset="0"/><GradientStop Color="#FFA78BFA" Offset="0.25"/><GradientStop Color="#FF7C3AED" Offset="0.6"/><GradientStop Color="#FF2E1065" Offset="1"/>
           </RadialGradientBrush></Ellipse.Fill>
           <Ellipse.Effect><DropShadowEffect Color="#8B5CF6" BlurRadius="60" ShadowDepth="0" Opacity="0.9"/></Ellipse.Effect>
         </Ellipse>
-        <Path x:Name="OrbitaPrzod" StrokeThickness="2.5" RenderTransformOrigin="0.5,0.5" Canvas.Left="0" Canvas.Top="0"
+        <Path x:Name="OrbitaPrzod" StrokeThickness="2.5"
               Data="M 20,150 A 190,40 0 0 0 400,150">
-          <Path.Stroke><LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FF22D3EE" Offset="0"/><GradientStop Color="#FFE879F9" Offset="1"/></LinearGradientBrush></Path.Stroke>
+          <Path.Stroke><LinearGradientBrush StartPoint="20,0" EndPoint="400,0" MappingMode="Absolute"><GradientStop Color="#FF22D3EE" Offset="0"/><GradientStop Color="#FFE879F9" Offset="1"/></LinearGradientBrush></Path.Stroke>
           <Path.RenderTransform><RotateTransform Angle="-14" CenterX="210" CenterY="150"/></Path.RenderTransform>
         </Path>
         <Ellipse x:Name="Ksiezyc" Width="22" Height="22">
@@ -59,7 +59,7 @@ $zyczenia = if (($teraz.Month -eq 12 -and $teraz.Day -eq 31) -or ($teraz.Month -
       </TextBlock>
       <TextBlock x:Name="Witaj" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="34" Foreground="#FFE9E8F5" HorizontalAlignment="Center" Margin="0,4,0,0"/>
       <TextBlock x:Name="Data" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="20" Foreground="#FF9EA0C8" HorizontalAlignment="Center" Margin="0,8,0,0"/>
-      <TextBlock x:Name="Zyczenia" FontFamily="Segoe UI Variable Display, Segoe UI Emoji, Segoe UI" FontSize="26" Foreground="#FFFCD34D" HorizontalAlignment="Center" Margin="0,18,0,0"/>
+      <TextBlock x:Name="Zyczenia" FontFamily="Segoe UI Variable Display, Segoe UI" FontSize="26" Foreground="#FFFCD34D" HorizontalAlignment="Center" Margin="0,18,0,0"/>
     </StackPanel>
   </Grid>
 </Window>
