@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Orbita – motyw GNOME dla Linuxa</title>
+<link rel="icon" href="podglad/podglad-orbita.jpg">
+<style>
+:root{--bg:#05060f;--card:rgba(255,255,255,.05);--line:rgba(139,92,246,.3);--muted:#a3a3c2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#ecebf7;font:16px/1.6 Inter,system-ui,sans-serif}
+.hero{min-height:72vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:60px 20px;
+  background:linear-gradient(180deg,rgba(5,6,15,.25),var(--bg)),url(podglad/podglad-orbita.jpg) center/cover}
+h1{font:800 clamp(38px,7vw,72px)/1.05 Sora,Inter,sans-serif;margin:0 0 12px;background:linear-gradient(90deg,#e9e3ff,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--muted);max-width:640px;margin:0 auto 26px}
+.cmd{display:flex;gap:10px;align-items:center;max-width:760px;width:100%;margin:0 auto;padding:14px 16px;border-radius:16px;background:rgba(0,0,0,.55);border:1px solid var(--line);backdrop-filter:blur(8px)}
+.cmd code{flex:1;overflow-x:auto;white-space:nowrap;font-size:14px;text-align:left}
+button{border:0;border-radius:11px;padding:9px 16px;font:inherit;font-weight:700;color:#fff;background:linear-gradient(135deg,#8b5cf6,#22d3ee);cursor:pointer}
+.wrap{max-width:1100px;margin:0 auto;padding:30px 20px}
+h2{font:700 28px Sora,Inter,sans-serif;text-align:center;margin:30px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+figure img{width:100%;display:block}
+figcaption{padding:10px 14px;color:var(--muted);font-size:14px}
+ul{color:#d6d5ea}
+li{margin:6px 0}
+footer{color:var(--muted);text-align:center;font-size:13px;padding:30px 20px 50px}
+code.k{background:rgba(255,255,255,.08);padding:2px 7px;border-radius:7px}
+</style>
+</head>
+<body>
+<section class="hero">
+  <h1>Orbita dla GNOME i Windowsa</h1>
+  <p class="sub">Nocne niebo, planety i fiolet – ten sam wygląd co aplikacja Orbita, od włączenia komputera, przez ekran logowania, po cały pulpit. Arch, Manjaro, EndeavourOS, Fedora, Ubuntu, Debian – a teraz też <a href="#windows" style="color:inherit">Windows 10 i 11</a>.</p>
+  <div class="cmd"><code id="cmd">curl -fsSL https://webdroonix.github.io/orbita-motyw/instaluj.sh | bash</code><button onclick="navigator.clipboard.writeText(document.getElementById('cmd').textContent);this.textContent='Skopiowano'">Kopiuj</button></div>
+</section>
+<section class="wrap">
+  <h2>Co się zmieni</h2>
+  <ul>
+    <li><b>Tapeta</b> – od 1 grudnia do 6 stycznia sama zmienia się na świąteczną (lampki, bombki, śnieg).</li>
+    <li><b>Kolory aplikacji</b> – GTK4 / libadwaita i GTK3: granatowe tła, fioletowy akcent.</li>
+    <li><b>Górny pasek, menu, dok i powiadomienia</b> – półprzezroczyste, zaokrąglone, z fioletem.</li>
+    <li><b>Start systemu</b> – animacja Plymouth: planeta Orbity, wokół której krąży księżyc, pasek postępu i ładne okno hasła do zaszyfrowanego dysku. Menu GRUB w tym samym stylu.</li>
+    <li><b>Ekran logowania (GDM)</b> – tło Orbity, logo z planetą bez tła, ciemny tryb. Po aktualizacji GNOME wraca sam.</li>
+    <li><b>Ikony</b> Papirus z fioletowymi folderami, <b>kursor</b> Bibata, <b>czcionka</b> Inter, <b>kolory terminala</b> (Ptyxis).</li>
+  </ul>
+  <p class="sub">Po instalacji wyloguj się i zaloguj. Wszystko cofniesz jedną komendą: <code class="k">~/.local/bin/orbita-motyw usun</code></p>
+  <h2 id="windows">Windows 10 i 11</h2>
+  <p class="sub">Wklej w PowerShellu (bez uprawnień administratora):</p>
+  <div class="cmd"><code id="cmdw">irm https://webdroonix.github.io/orbita-motyw/windows.ps1 | iex</code><button onclick="navigator.clipboard.writeText(document.getElementById('cmdw').textContent);this.textContent='Skopiowano'">Kopiuj</button></div>
+  <ul>
+    <li><b>Tapeta i ekran blokady</b> Orbity – od 1 grudnia do 6 stycznia same zmieniają się na świąteczne.</li>
+    <li><b>Ciemny tryb</b>, <b>fioletowy akcent</b> na pasku zadań, w menu Start i na paskach okien, przezroczystość.</li>
+    <li><b>Kursor</b> Bibata i <b>kolory Windows Terminal</b> (PowerShell, cmd).</li>
+    <li><b>Powitanie przy włączaniu</b> – po zalogowaniu na 4 sekundy planeta Orbity z krążącym księżycem, „Dzień dobry” z Twoim imieniem, data i cichy dźwięk startu; w święta śnieg i życzenia. Wyłączysz je: <code class="k">orbita-motyw.ps1 powitanie wylacz</code>.</li>
+    <li>Motyw „Orbita” pojawia się w <i>Ustawienia → Personalizacja → Motywy</i>.</li>
+    <li><b>Logo przy uruchamianiu</b> (opcjonalnie, jako administrator): planeta Orbity zamiast logo producenta nad kropkami Windowsa – <code class="k">orbita-motyw.ps1 rozruch wlacz</code>. Używa <a href="https://github.com/Metabolix/HackBGRT" style="color:inherit">HackBGRT</a>; nie działa przy szyfrowaniu dysku (BitLocker), przy Secure Boot trzeba raz potwierdzić przy pierwszym starcie. Cofnięcie: <code class="k">rozruch wylacz</code>.</li>
+  </ul>
+  <p><img src="podglad/windows-powitanie-swieta.png" alt="Powitanie Orbity w Windowsie" style="width:100%;border-radius:16px;border:1px solid rgba(255,255,255,.1)" loading="lazy"></p>
+  <p class="sub">Odinstalowanie (wszystko wraca jak było): <code class="k">powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Orbita\motyw\orbita-motyw.ps1" usun</code></p>
+  <h2>Podgląd</h2>
+  <div class="grid">
+    <figure><img src="podglad/podglad-orbita.jpg" alt="Tapeta Orbita" loading="lazy"><figcaption>Tapeta</figcaption></figure>
+    <figure><img src="podglad/podglad-orbita-swieta.jpg" alt="Tapeta świąteczna" loading="lazy"><figcaption>Tapeta świąteczna (grudzień)</figcaption></figure>
+    <figure><img src="podglad/start-animacja.jpg" alt="Animacja startu" loading="lazy" onerror="this.parentNode.remove()"><figcaption>Start systemu (Plymouth)</figcaption></figure>
+    <figure><img src="podglad/start-grub.jpg" alt="Menu GRUB" loading="lazy" onerror="this.parentNode.remove()"><figcaption>Menu GRUB</figcaption></figure>
+    <figure><img src="podglad/aplikacje-adwaita.jpg" alt="Aplikacje libadwaita" loading="lazy"><figcaption>Aplikacje GNOME (libadwaita)</figcaption></figure>
+    <figure><img src="podglad/aplikacje-gtk3.jpg" alt="Aplikacje GTK3" loading="lazy"><figcaption>Starsze aplikacje GTK3</figcaption></figure>
+  </div>
+</section>
+<footer>Orbita – motyw GNOME · © 2026 Webdroonix · <a style="color:#b197fc" href="https://github.com/Webdroonix/orbita-motyw">kod</a> · aktualizacja 2026-12-17<br>
+Czcionki Sora i Inter – licencja SIL Open Font License. Ikony Papirus (GPL-3.0) i kursor Bibata (GPL-3.0) pobierane z oficjalnych źródeł.</footer>
+</body>
+</html>
