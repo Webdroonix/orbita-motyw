@@ -29,7 +29,8 @@ Write-Host "--- przed:`n$przed"
 if ($LASTEXITCODE) { throw "instalacja: kod $LASTEXITCODE" }
 $P = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
 if ((Get-ItemProperty $P).AppsUseLightTheme -ne 0) { throw 'brak ciemnego trybu' }
-if ((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM').AccentColor -ne [BitConverter]::ToInt32([BitConverter]::GetBytes([uint32](0xFFED3A7CL -band 0xFFFFFFFFL)), 0)) { throw 'zły akcent' }
+$ac = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\DWM').AccentColor; Write-Host ('AccentColor = 0x{0:X8}' -f $ac)
+if (('{0:X8}' -f $ac) -ne 'FFED3A7C') { throw "zły akcent: $ac" }
 $pal = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent').AccentPalette
 if ($pal.Count -ne 32 -or $pal[8] -ne 0x8B) { throw 'zła paleta' }
 $arrow = (Get-ItemProperty 'HKCU:\Control Panel\Cursors').Arrow
