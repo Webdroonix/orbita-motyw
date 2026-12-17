@@ -2,10 +2,22 @@
 $ErrorActionPreference = 'Stop'
 $k = @('HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize','HKCU\Software\Microsoft\Windows\DWM',
        'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent','HKCU\Control Panel\Cursors')
-function Zrzut { $o = @(); foreach ($x in $k) { $o += (reg query $x 2>$null | Where-Object { $_ -match 'REG_' } | ForEach-Object { $_.Trim() } | Sort-Object) }
-  $o += (reg query 'HKCU\Control Panel\Desktop' /v WallpaperStyle 2>$null | Select-String REG_).ToString().Trim()
-  $o += (reg query 'HKCU\Control Panel\Desktop' /v AutoColorization 2>$null | Select-String REG_ | ForEach-Object { $_.ToString().Trim() })
-  return ($o -join "`n") }
+function Zrzut {
+  $o = @()
+  foreach ($x in $k + @('HKCU\Control Panel\Desktop')) {
+    $p = "Registry::HKEY_CURRENT_USER\" + $x.Substring(5)
+    if (-not (Test-Path $p)) { $o += "$x <brak>"; continue }
+    $key = Get-Item $p
+    $nazwy = $key.GetValueNames()
+    if ($x -like '*Desktop') { $nazwy = $nazwy | Where-Object { $_ -in 'WallpaperStyle', 'TileWallpaper', 'AutoColorization' } }
+    foreach ($n in ($nazwy | Sort-Object)) {
+      $v = $key.GetValue($n, $null, 'DoNotExpandEnvironmentNames')
+      if ($v -is [byte[]]) { $v = [Convert]::ToBase64String($v) }
+      $o += "$x|$n|$($key.GetValueKind($n))|$v"
+    }
+  }
+  return ($o -join "`n")
+}
 # tapety testowe
 Add-Type -AssemblyName System.Drawing
 $d = Join-Path $env:TEMP 'pakiet\orbita-windows'; New-Item -ItemType Directory -Force -Path $d | Out-Null
